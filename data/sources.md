@@ -70,9 +70,9 @@ Where `r_PYG(τ)` is the PYG zero rate at tenor τ in years (as decimal), `F(τ)
 
 **Publisher:** BCP Superintendency of Banks
 **URL:** https://www.bcp.gov.py/web/institucional/curva-de-dep%C3%B3sitos-cda
-**Format:** XLSX with multiple sheets per file. Sheet naming convention: `CDA_ML_MMYYYY` (PYG) and `CDA_ME_MMYYYY` (USD) where MM is month and YYYY is year.
-**Structure:** Per sheet, tenor buckets in days (30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 720, 1080, 1440, 1800, 2160, 2520, 2880, 3240, 3600, 3600+) with separate columns for Bancos and Financieras weighted average nominal rates.
+**Access mechanism (confirmed 2026-07):** The page links a single Liferay document, `Curva_CDA.xlsx` (`/documents/20117/2353830/Curva_CDA.xlsx/...`), containing the **entire monthly history** — one download = all months, both currencies (101 months per currency back to Jan 2018 as of 2026-07). Behind Cloudflare, so fetch via a headless-Chromium download (a plain request returns 403). Parse with `openpyxl`.
+**Structure:** Sheets `CDA_ML_MMYYYY` (PYG) and `CDA_ME_MMYYYY` (USD); also `OPERACIONES_VOLUMEN_*` volume sheets (ignored). Per sheet, tenor buckets in days (30 … 540, 720, 1080 … 3600, 3600+) with separate Bancos and Financieras weighted-average nominal rates.
 **Coverage:** PYG and USD, Bancos and Financieras reported separately.
-**Frequency:** Monthly.
-**Parsing notes:** Heavy NaN padding throughout. Target data rows by detecting cells containing 'DÍAS' in column index 2 (0-indexed). Extract column index 2 (tenor label), column index 7 (Bancos rate), and column index 8 (Financieras rate). Stop parsing when a row contains 'OBSERVACIONES' or 'Fuente'. Each tenor label represents an interval upper bound — '60 DÍAS' means maturities greater than 30 days and up to 60 days inclusive.
-**Notes:** Supersedes the coarser PROMEDIO PDF which only provides 3 tenor buckets. This XLSX provides up to 28 tenor buckets per currency. Rates are nominal annual percentages — no conversion needed on ingestion. Full historical history available — pull on first run.
+**Frequency:** Monthly (new sheet appended to the same file each month).
+**Parsing notes (0-indexed columns):** `DÍAS` tenor label is in **column 5** (the docs' "column index 2" was wrong); Bancos rate column 7, Financieras rate column 8. Detect data rows by 'DÍAS' in column 5; stop at 'OBSERVACIONES'/'Fuente'. Skip a bucket when **both** rates are empty (drops the open-ended '3600+' overflow). Each label is an interval upper bound. Rates are nominal annual percentages — no conversion.
+**Notes:** Supersedes the coarser PROMEDIO PDF (3 buckets); up to ~28 buckets per currency.

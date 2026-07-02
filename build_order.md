@@ -120,15 +120,11 @@ Build and test the corporate curve scrapers for both PYG and USD.
 Build and test the CDA rate scraper and parser.
 
 **Tasks:**
-- Inspect `https://www.bcp.gov.py/web/institucional/curva-de-dep%C3%B3sitos-cda` and determine exact download mechanism
-- Parse XLSX with `pd.read_excel(engine='openpyxl')`
-- Target data rows by detecting 'DÍAS' in column index 2
-- Extract tenor labels, Bancos rates, Financieras rates
-- Convert tenor labels to days
-- Write to `cda_rates` table
-- Log to `curve_metadata`
-- Run validation checks
-- Pull full historical history on first run
+- Download the single `Curva_CDA.xlsx` document (behind Cloudflare → headless-Chromium download); it holds the full monthly history
+- Parse with `openpyxl`; iterate `CDA_ML_*` (PYG) / `CDA_ME_*` (USD) sheets (as_of + currency from the sheet name)
+- Detect 'DÍAS' in **column index 5** (not 2); Bancos rate col 7, Financieras rate col 8
+- Convert tenor labels to days; skip buckets where both rates are empty
+- Write to `cda_rates` table; log to `curve_metadata`; run validation checks
 
 **Completion criteria:**
 - At least 10 tenor buckets written per currency per monthly snapshot
@@ -138,6 +134,8 @@ Build and test the CDA rate scraper and parser.
 - All rates positive
 - Metadata rows written with status SUCCESS
 - No duplicate rows on re-run
+
+**Status: DONE** — `backend/crfa/ingestion/cda.py`. One download = full history: PYG + USD, banco + financiera, 99 months each (2018-01→2026-05), tenors 30–3240d, NULLs handled, idempotent.
 
 ---
 
