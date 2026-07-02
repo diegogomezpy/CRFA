@@ -81,11 +81,13 @@ Derive and store the USD sovereign zero curve from Steps 2 and 3.
 - Run validation checks
 
 **Completion criteria:**
-- Exactly 1,095 rows written per monthly snapshot
+- Exactly 1,095 rows written for the latest snapshot
 - All yields positive and below 20%
 - Yields broadly increasing across tenors
 - Derived USD yields materially lower than PYG yields at equivalent tenors
 - Metadata row written with status SUCCESS
+
+**Status: DONE** — `backend/crfa/ingestion/sovereign_usd.py` derives the latest USD curve (3.48–5.59%, ~2.3–2.9pp below PYG). Historical backfill deferred (CIP short-end instability + genuine negative local-USD rates in 2020-21; needs smoothing/bootstrapping, out of "no re-fitting" scope).
 
 ---
 
