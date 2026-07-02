@@ -30,7 +30,7 @@ def test_config_matches_schema_tables():
     # from the schema are all present.
     expected_tables = {
         "sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero",
-        "corporate_curves", "cda_rates", "curve_metadata",
+        "corporate_curves", "cda_rates", "irm_auctions", "curve_metadata",
     }
     assert set(TABLES) == expected_tables
     assert config.INGESTION_ORDER[:3] == (

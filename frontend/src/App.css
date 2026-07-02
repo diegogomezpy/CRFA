@@ -1,0 +1,52 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  gap: 12px;
+}
+
+.app-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  font-weight: 650;
+  color: var(--text-h);
+}
+
+.app-header .subtitle {
+  margin: 0;
+  max-width: 900px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.surface-container {
+  flex: 1;
+  min-height: 78vh;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fbfbfd;
+}
+
+.surface-msg {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.surface-error {
+  color: #b00020;
+  text-align: center;
+  padding: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .surface-container {
+    background: #17171c;
+  }
+}

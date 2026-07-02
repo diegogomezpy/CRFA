@@ -51,5 +51,6 @@ TABLES: dict[str, tuple[str, ...]] = {
     "sovereign_usd_zero": ("as_of_date", "plazo_days"),
     "corporate_curves": ("as_of_date", "currency", "rating", "tenor_years"),
     "cda_rates": ("as_of_date", "currency", "institution_type", "tenor_days"),
+    "irm_auctions": ("auction_date", "plazo_days"),
     "curve_metadata": ("id",),
 }

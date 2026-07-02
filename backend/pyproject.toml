@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 # pyproject handles packaging + tooling only.
 
 [tool.setuptools]
-packages = ["crfa", "crfa.db", "crfa.ingestion", "crfa.pricing", "crfa.api"]
+packages = ["crfa", "crfa.db", "crfa.ingestion", "crfa.pricing", "crfa.api", "crfa.viz"]
 
 [tool.setuptools.package-data]
 "crfa.db" = ["schema.sql"]

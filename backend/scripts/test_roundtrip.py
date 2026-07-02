@@ -36,6 +36,11 @@ EXPECTED_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("institution_type", "TEXT"), ("tenor_days", "INTEGER"),
         ("rate_nominal_pct", "REAL"),
     ],
+    "irm_auctions": [
+        ("auction_date", "DATE"), ("plazo_days", "INTEGER"),
+        ("monto_maximo", "INTEGER"), ("monto_ofertado", "INTEGER"),
+        ("monto_asignado", "INTEGER"), ("tasa_adjudicacion_pct", "REAL"),
+    ],
     "curve_metadata": [
         ("id", "INTEGER"), ("as_of_date", "DATE"), ("curve_type", "TEXT"),
         ("source_url", "TEXT"), ("ingestion_timestamp", "DATETIME"),
@@ -62,6 +67,11 @@ SAMPLE_ROWS: dict[str, dict] = {
     "cda_rates": {
         "as_of_date": "2026-06-01", "currency": "PYG",
         "institution_type": "banco", "tenor_days": 180, "rate_nominal_pct": 8.66,
+    },
+    "irm_auctions": {
+        "auction_date": "2023-01-25", "plazo_days": 364, "monto_maximo": None,
+        "monto_ofertado": 400000000000, "monto_asignado": 400000000000,
+        "tasa_adjudicacion_pct": 9.38,
     },
     "curve_metadata": {
         "as_of_date": "2026-06-26", "curve_type": "sovereign_pyg_zero",

@@ -53,6 +53,20 @@ CREATE TABLE IF NOT EXISTS cda_rates (
     PRIMARY KEY (as_of_date, currency, institution_type, tenor_days)
 );
 
+-- Auxiliary / reference data (not a pricing curve). BCP LRM/IRM monetary
+-- regulation instrument auctions: the actual auction-clearing (adjudication)
+-- rate per tenor per auction date. Used to reconcile the sovereign zero curve's
+-- short end and sanity-check the rate regime. Amounts are in Guaraníes.
+CREATE TABLE IF NOT EXISTS irm_auctions (
+    auction_date            DATE    NOT NULL,
+    plazo_days              INTEGER NOT NULL,   -- instrument tenor in days
+    monto_maximo            INTEGER,            -- max to adjudicate (NULL if '-')
+    monto_ofertado          INTEGER,            -- total offered
+    monto_asignado          INTEGER,            -- total assigned
+    tasa_adjudicacion_pct   REAL,               -- clearing rate, nominal annual %
+    PRIMARY KEY (auction_date, plazo_days)
+);
+
 -- Audit trail for all ingestion runs. Never updated in place.
 CREATE TABLE IF NOT EXISTS curve_metadata (
     id                   INTEGER  PRIMARY KEY AUTOINCREMENT,

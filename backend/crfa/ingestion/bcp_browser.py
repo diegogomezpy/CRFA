@@ -20,6 +20,7 @@ from the DOM — deterministic and dependency-free.
 from __future__ import annotations
 
 import re
+import time
 from types import TracebackType
 
 from playwright.sync_api import sync_playwright
@@ -85,12 +86,28 @@ class BcpDatatableSession:
         self.page.goto(url, wait_until="domcontentloaded", timeout=_NAV_TIMEOUT_MS)
         self._wait_for_table()
 
+    def _row_count(self) -> int:
+        return self.page.locator("#datatable tbody tr").count()
+
+    def _wait_rows_stable(self, settle_ms: int = 400,
+                          timeout_ms: int = _TABLE_TIMEOUT_MS) -> int:
+        """Wait until the datatable row count is > 0 and unchanged across a short
+        interval, so we never read the table mid-render (guards a rare race that
+        once stored a truncated snapshot).
+        """
+        deadline = time.monotonic() + timeout_ms / 1000
+        last = -1
+        while time.monotonic() < deadline:
+            n = self._row_count()
+            if n > 0 and n == last:
+                return n
+            last = n
+            self.page.wait_for_timeout(settle_ms)
+        return last
+
     def _wait_for_table(self) -> None:
         self.page.wait_for_selector(_DATATABLE, state="attached", timeout=_TABLE_TIMEOUT_MS)
-        self.page.wait_for_function(
-            "() => document.querySelectorAll('#datatable tbody tr').length > 0",
-            timeout=_TABLE_TIMEOUT_MS,
-        )
+        self._wait_rows_stable()
 
     def current_fecha(self) -> str:
         """The date the rendered table currently represents, as 'DD/MM/YYYY'."""
@@ -130,6 +147,7 @@ class BcpDatatableSession:
             arg=dmy,
             timeout=_TABLE_TIMEOUT_MS,
         )
+        self._wait_rows_stable()
 
     def extract_rows(self) -> list[list[str]]:
         """Return every datatable row as a list of trimmed cell-text lists."""
