@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# CRFA local database (regenerate with scripts/init_db.py)
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / frontend (later phases)
+node_modules/
+dist/
+build/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

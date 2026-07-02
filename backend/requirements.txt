@@ -1,0 +1,19 @@
+# CRFA backend dependencies.
+# Step 1 (database setup) uses only the Python standard library (sqlite3).
+# The packages below are declared up front for the layers in build_order.md
+# and will be exercised in later steps.
+
+# Data ingestion (Steps 2-7)
+pandas>=2.2
+lxml>=5.0            # pd.read_html parser backend
+openpyxl>=3.1        # CDA XLSX parsing
+requests>=2.32
+playwright>=1.44     # Superintendency CSV downloads (button click)
+
+# Pricing engine (Steps 8-12)
+numpy>=1.26
+scipy>=1.13
+
+# API (Step 13)
+fastapi>=0.111
+uvicorn[standard]>=0.30

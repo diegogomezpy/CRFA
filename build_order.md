@@ -1,0 +1,415 @@
+# Build Order
+
+## Philosophy
+
+Build and fully test each layer before moving to the next. Do not proceed to the next step until the current step is working correctly and validated. Each step has explicit completion criteria — these must be met before moving on.
+
+Read all files in `/docs` before writing any code. Use `decisions.md` as the authoritative reference for all architectural choices. Use the relevant spec file for each layer as the detailed implementation reference.
+
+## Step 1 — Database Setup
+
+Set up the SQLite database with the full schema from `data/schema.md`.
+
+**Tasks:**
+- Create the database file
+- Create all tables with correct column types and primary keys
+- Write a simple script that inserts a row into each table and reads it back
+
+**Completion criteria:**
+- All tables created without errors
+- Insert and read test passes for every table
+- Schema matches `data/schema.md` exactly
+
+---
+
+## Step 2 — Data Ingestion: PYG Sovereign Zero Curve
+
+Build and test the PYG sovereign zero curve scraper.
+
+**Tasks:**
+- Inspect the BCP page at `https://www.bcp.gov.py/webapps/web/cupon/curva/semanal` and determine the exact download mechanism
+- Fetch the HTML-as-XLS file and parse with `pd.read_html()`
+- Convert yields from basis points to percentage
+- Write to `sovereign_pyg_zero` table
+- Log to `curve_metadata`
+- Run validation checks from `data/ingestion.md`
+- Pull full historical history available on the BCP site on first run
+
+**Completion criteria:**
+- Exactly 3,650 rows written per monthly snapshot
+- All yields positive and below 30%
+- Curve broadly upward sloping
+- Metadata row written with status SUCCESS
+- Re-running the scraper for the same month does not create duplicate rows
+
+---
+
+## Step 3 — Data Ingestion: FX Forward Curve
+
+Build and test the FX forward curve scraper.
+
+**Tasks:**
+- Inspect `https://www.bcp.gov.py/webapps/web/forward/curva/diaria` and determine exact download mechanism
+- Parse with `pd.read_html()`
+- Write to `fx_forward` table
+- Log to `curve_metadata`
+- Run validation checks
+- Pull full historical history on first run
+
+**Completion criteria:**
+- Exactly 1,095 rows written per monthly snapshot
+- All Cotización values positive
+- Forward prices broadly increasing across tenors
+- Spot rate within 20% of a reasonable PYG/USD range
+- Metadata row written with status SUCCESS
+- No duplicate rows on re-run
+
+---
+
+## Step 4 — Data Ingestion: USD Sovereign Zero Curve (Derived)
+
+Derive and store the USD sovereign zero curve from Steps 2 and 3.
+
+**Tasks:**
+- Read latest `sovereign_pyg_zero` and `fx_forward` snapshots
+- Apply CIP formula from `data/sources.md`
+- Write to `sovereign_usd_zero` table
+- Log to `curve_metadata`
+- Run validation checks
+
+**Completion criteria:**
+- Exactly 1,095 rows written per monthly snapshot
+- All yields positive and below 20%
+- Yields broadly increasing across tenors
+- Derived USD yields materially lower than PYG yields at equivalent tenors
+- Metadata row written with status SUCCESS
+
+---
+
+## Step 5 — Data Ingestion: Corporate NSS Curves
+
+Build and test the corporate curve scrapers for both PYG and USD.
+
+**Tasks:**
+- Inspect the Superintendency page and determine button click mechanism — use Selenium or Playwright as required
+- Download PYG and USD CSVs separately
+- Parse with `pd.read_csv(encoding='utf-8-sig')`
+- Convert rates from decimal to percentage
+- Write to `corporate_curves` table
+- Log to `curve_metadata`
+- Run validation checks including credit hierarchy
+- Pull full historical history on first run
+
+**Completion criteria:**
+- Exactly 39 rows per rating per currency per monthly snapshot
+- Credit hierarchy maintained at every tenor for both currencies
+- All rates positive and below 30%
+- USD AAA missing data handled gracefully — warning logged, pipeline continues
+- Metadata rows written with status SUCCESS for both currencies
+- No duplicate rows on re-run
+
+---
+
+## Step 6 — Data Ingestion: CDA Rates
+
+Build and test the CDA rate scraper and parser.
+
+**Tasks:**
+- Inspect `https://www.bcp.gov.py/web/institucional/curva-de-dep%C3%B3sitos-cda` and determine exact download mechanism
+- Parse XLSX with `pd.read_excel(engine='openpyxl')`
+- Target data rows by detecting 'DÍAS' in column index 2
+- Extract tenor labels, Bancos rates, Financieras rates
+- Convert tenor labels to days
+- Write to `cda_rates` table
+- Log to `curve_metadata`
+- Run validation checks
+- Pull full historical history on first run
+
+**Completion criteria:**
+- At least 10 tenor buckets written per currency per monthly snapshot
+- Both PYG and USD ingested
+- Both Bancos and Financieras rows written where available
+- NULL handled correctly for missing institution rates
+- All rates positive
+- Metadata rows written with status SUCCESS
+- No duplicate rows on re-run
+
+---
+
+## Step 7 — Full Ingestion Pipeline
+
+Wire Steps 2-6 into a single pipeline triggerable via the API.
+
+**Tasks:**
+- Create a single `run_ingestion(sources=None)` function that runs all scrapers in the correct order
+- Implement the `/api/ingest/trigger` endpoint from `api/endpoints.md`
+- Test full pipeline run end to end
+
+**Completion criteria:**
+- Full pipeline runs to completion without errors on a clean database
+- Full pipeline runs without errors on a database that already has data — no duplicates created
+- Individual sources can be re-run selectively via the `sources` parameter
+- Any failed step logs to `curve_metadata` with status FAILED and does not overwrite prior good data
+- `/api/ingest/trigger` endpoint triggers the pipeline and returns correct response schema
+
+---
+
+## Step 8 — Pricing Engine: Cash Flow Generator
+
+Build and test the cash flow generator for bonds and CDAs.
+
+**Tasks:**
+- Source the official Paraguayan public holiday calendar from a reliable source (BCP or government website)
+- Implement coupon date generation stepping backward from maturity at specified frequency
+- Implement next/previous business day adjustment using the holiday calendar
+- Implement all three day count conventions for accrued interest (Actual/365, Actual/360, 30/360)
+- Implement dirty price conversion from clean price
+- Implement CDA cash flow generation with periodic interest payments and bullet principal at maturity
+- Design the cash flow generator to be extensible for amortizing bonds and other structures in future phases
+
+**Completion criteria:**
+- Given a known bond with a known coupon schedule, generated dates match exactly
+- Accrued interest computed correctly under all three day count conventions
+- Business day adjustment handles weekends and Paraguayan holidays correctly
+- Dirty price = clean price + accrued interest within floating point tolerance
+- CDA cash flows include periodic interest payments and bullet principal at maturity
+- Unit tests pass for at least 3 bond examples and 2 CDA examples covering different frequencies and conventions
+
+---
+
+## Step 9 — Pricing Engine: YTM Solver
+
+Build and test the YTM solver.
+
+**Tasks:**
+- Implement `scipy.optimize.brentq` solver against cash flow schedule from Step 8
+- Implement EAY output
+- Implement nominal rate conversion at display time
+- Implement convergence failure error handling in both languages
+
+**Completion criteria:**
+- Given a known bond price and cash flows, solver returns correct YTM within 0.01bps tolerance
+- EAY and nominal rate conversion consistent with each other
+- Solver handles edge cases: very short maturity, very long maturity, high yield, near-zero yield
+- Convergence failure returns correct error message in both English and Spanish
+- Unit tests pass for at least 5 bond examples with known YTMs
+
+---
+
+## Step 10 — Pricing Engine: Discount Curve Constructor
+
+Build and test the discount curve constructor.
+
+**Tasks:**
+- Implement PYG bond discount curve (sovereign + corporate spread blending)
+- Implement USD bond discount curve with 3yr proxy fallback and flag generation
+- Implement CDA discount curve
+- Implement linear interpolation between tenor points
+- Implement flat extrapolation beyond maximum tenor
+- Reject sub-BBB (BB/B) and unrated instruments as out of scope for Phase 1 — return the insufficient-data error. (Matrix fallback for these is deferred to Phase 2; keep the discount curve constructor extensible so it can be added without refactoring.)
+
+**Completion criteria:**
+- Blended curve values match manual calculations at spot-checked tenors
+- Linear interpolation correct between observed points
+- Flat extrapolation applied correctly beyond 10 years
+- USD proxy fallback triggered correctly for tenors beyond 3 years and flag generated
+- Sub-BBB (BB/B) and unrated instruments rejected with the insufficient-data error
+- Unit tests pass for PYG bond, USD bond, and CDA curve construction
+
+---
+
+## Step 11 — Pricing Engine: Spread Calculations
+
+Build and test all spread calculations.
+
+**Tasks:**
+- Implement G-spread
+- Implement Z-spread solver
+- Implement credit spread
+- Implement N/A handling for each metric
+
+**Completion criteria:**
+- G-spread matches manual calculation at spot-checked maturities
+- Z-spread solver converges correctly when market price is provided
+- Z-spread returns N/A correctly when no market price provided
+- Credit spread equals corporate curve minus sovereign curve at maturity tenor
+- Z-spread minus credit spread gives correct richness/cheapness indication
+- Unit tests pass for all three metrics with and without market price input
+
+---
+
+## Step 12 — Pricing Engine: Explanation Text Generator
+
+Build and test the bilingual explanation text template engine.
+
+**Tasks:**
+- Implement English and Spanish templates for each Phase 1 pricing tier (Full Model, CDA)
+- Parameterize templates with curve names, as-of dates, spread values, and caveats
+- Implement staleness caveat when curves are older than 45 days
+- Implement USD proxy caveat when bond maturity exceeds 3 years
+
+**Completion criteria:**
+- Both Phase 1 pricing tiers (Full Model, CDA) generate correct explanation text in both languages
+- Curve names and as-of dates correctly interpolated into templates
+- Staleness caveat appears when as-of date is more than 45 days ago
+- USD proxy caveat appears for bonds with maturity beyond 3 years
+- No untranslated strings in either language output
+
+---
+
+## Step 13 — API
+
+Build and test all API endpoints.
+
+**Tasks:**
+- Set up FastAPI project
+- Implement all endpoints from `api/endpoints.md`
+- Wire endpoints to pricing engine and database
+- Implement error handling and HTTP status codes in both languages
+
+**Completion criteria:**
+- `/api/price` returns correct response schema for bond and CDA inputs
+- `/api/price` returns correct error responses for invalid inputs
+- `/api/curves/latest` returns correct curve data for all curve types
+- `/api/curves/history` returns correct historical snapshots within date range
+- `/api/curves/metadata` returns correct ingestion status for all curve types
+- `/api/ingest/trigger` triggers pipeline and returns correct results
+- All endpoints tested with valid and invalid inputs
+- Response schemas match `api/endpoints.md` exactly
+
+---
+
+## Step 14 — Frontend: Project Setup and Language Toggle
+
+Set up the React project and implement the language toggle before building any screens.
+
+**Tasks:**
+- Initialize React project
+- Install and configure react-i18next
+- Create `en.json` and `es.json` string files with all UI strings
+- Implement language toggle in header
+- Verify toggle switches all strings correctly
+
+**Completion criteria:**
+- All UI strings defined in both `en.json` and `es.json`
+- Toggle switches language for all strings simultaneously
+- English is the default language
+- Language selection persists in localStorage across sessions
+- No hardcoded strings anywhere in the component tree
+
+---
+
+## Step 15 — Frontend: Global Header and Navigation
+
+**Tasks:**
+- Implement global header with system name, language toggle, and data freshness indicator
+- Implement navigation between Pricing and Curve Explorer views
+- Wire data freshness indicator to `/api/curves/metadata`
+- Implement 45-day staleness warning badge
+
+**Completion criteria:**
+- Header renders correctly at 1280px+ viewport
+- Data freshness indicator shows correct as-of dates from API
+- Staleness warning badge appears when any curve is older than 45 days
+- Navigation switches between views without page reload
+
+---
+
+## Step 16 — Frontend: Instrument Input Form
+
+**Tasks:**
+- Implement full instrument input form with all fields from `ui/specification.md`
+- Implement conditional field visibility (rating hidden for CDAs, issuer type visible for CDAs only)
+- Implement all client-side validation rules
+- Implement form reset on new submission
+
+**Completion criteria:**
+- All fields render correctly with correct input types and defaults
+- Conditional fields show and hide correctly based on instrument type
+- All validation rules enforced client-side
+- Submit button disabled until form is valid
+- Form resets correctly after submission
+- All field labels and error messages available in both languages
+
+---
+
+## Step 17 — Frontend: Output Panel
+
+**Tasks:**
+- Implement yield output panel with all fields from `ui/specification.md`
+- Implement EAY/nominal toggle
+- Implement confidence color coding (green for HIGH, red for ERROR)
+- Implement collapsible explanation text
+- Wire to `/api/price` endpoint
+
+**Completion criteria:**
+- All output fields render correctly
+- EAY/nominal toggle switches correctly and consistently
+- Confidence badge displays correct color for each tier
+- Explanation text renders in the active language
+- Data sources and as-of dates displayed correctly
+- Panel appears only after successful submission
+- Error states render correctly for all error types
+
+---
+
+## Step 18 — Frontend: Yield Curve Chart
+
+**Tasks:**
+- Implement Recharts LineChart with sovereign and corporate/CDA series
+- Implement ReferenceDot for bond position marker
+- Implement hover tooltip
+- Implement historical time slider wired to `/api/curves/history`
+- Implement Curve Explorer standalone view
+
+**Completion criteria:**
+- Chart renders sovereign and relevant corporate/CDA curve correctly
+- Bond position marker appears at correct tenor and YTM
+- Hover tooltip shows correct tenor and rate values
+- Time slider updates both curve series simultaneously
+- Historical snapshots load correctly from API
+- Chart axis labels toggle correctly with language toggle
+- Curve Explorer view works independently of the pricing form
+
+---
+
+## Step 19 — Frontend: Admin Panel
+
+**Tasks:**
+- Implement admin panel at separate route not accessible from main trader navigation
+- Display ingestion status table from `/api/curves/metadata`
+- Implement manual ingestion trigger buttons per source
+- Display validation errors from most recent ingestion run
+
+**Completion criteria:**
+- Admin panel not accessible from main trader navigation
+- Ingestion status displays correctly for all curve types
+- Manual trigger buttons call `/api/ingest/trigger` with correct source parameter
+- Validation errors displayed clearly when present
+
+---
+
+## Step 20 — End to End Testing
+
+Full system test before handoff.
+
+**Tasks:**
+- Run full ingestion pipeline on a clean database
+- Submit RFQ for a PYG corporate bond with known characteristics
+- Submit RFQ for a USD corporate bond
+- Submit RFQ for a PYG CDA
+- Submit RFQ for a USD CDA
+- Submit RFQ for a sub-BBB or unrated bond and verify it is rejected with the insufficient-data error (out of scope for Phase 1)
+- Submit RFQ with a market price and verify Z-spread computes correctly
+- Submit RFQ without a market price and verify Z-spread is N/A
+- Toggle language and verify all strings switch correctly
+- View historical curves in Curve Explorer
+- Trigger ingestion from admin panel and verify results
+
+**Completion criteria:**
+- All RFQ types return correct yield output
+- All spread metrics compute correctly
+- Language toggle works across all views
+- Historical curve explorer loads and displays correctly
+- Admin panel triggers ingestion successfully
+- No unhandled errors in any flow

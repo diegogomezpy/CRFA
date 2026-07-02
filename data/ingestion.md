@@ -1,0 +1,76 @@
+# Data Ingestion
+
+## Overview
+
+All curves update monthly. The ingestion pipeline is triggered manually at the start of each month when new BCP publications become available, or via a scheduled task. Ingestion must always run in the order specified below since the USD sovereign curve depends on the PYG zero curve and FX forward curve being available first.
+
+On first run, pull the full historical history available on the BCP website for all sources to populate the database for the historical curve explorer.
+
+## Ingestion Order
+
+1. Scrape and ingest PYG sovereign zero curve
+2. Scrape and ingest PYG/USD FX forward curve
+3. Derive and store USD sovereign zero curve via CIP
+4. Download and ingest PYG corporate NSS curves
+5. Download and ingest USD corporate NSS curves
+6. Parse and ingest CDA rates for the new month
+7. Log all ingestion runs to `curve_metadata`
+8. Run validation checks
+9. If any validation check fails, retain the prior month's snapshot as the active curve and surface the error in the UI admin panel. Do not overwrite good data with bad.
+
+## Validation Checks
+
+### Sovereign PYG zero curve
+- Exactly 3,650 tenor points present
+- All yields positive and below 30%
+- Curve broadly upward sloping — average yield in the 5-10yr bucket exceeds average yield in the 0-1yr bucket
+
+### FX forward curve
+- Exactly 1,095 tenor points present
+- All Cotización values positive
+- Forward prices broadly increasing across tenors (PYG expected to depreciate vs USD)
+- Spot rate (day 1) within 20% of prior month spot rate
+
+### USD sovereign zero curve
+- Exactly 1,095 tenor points present
+- All yields positive and below 20%
+- Yields broadly increasing across tenors
+- Derived USD yields materially lower than PYG yields at equivalent tenors
+
+### Corporate NSS curves (PYG and USD)
+- Exactly 39 tenor points per rating per currency
+- All rates positive and below 30%
+- Credit hierarchy maintained at every tenor — AA > AAA (PYG only), A > AA, BBB > A
+- USD AAA curve: if unavailable, log a warning to `curve_metadata` and continue — do not fail the pipeline
+
+### CDA rates
+- At least 10 tenor buckets present per currency
+- All rates positive
+- Rates broadly increase with tenor
+
+## Unit Conversions on Ingestion
+
+All rates stored as nominal annual percentage (%). Conversions applied during ingestion before writing to the database:
+
+| Source | Raw unit | Conversion |
+|---|---|---|
+| Sovereign PYG zero curve | Basis points | Divide by 100 |
+| FX forward curve | PYG/USD price | No conversion |
+| USD sovereign zero curve | Decimal (derived) | Multiply by 100 |
+| Corporate NSS curves | Decimal | Multiply by 100 |
+| CDA rates | Percentage | No conversion |
+
+## Parser Implementation Notes
+
+**Sovereign PYG zero curve and FX forward curve:** Both are HTML tables disguised as .xls downloads. The file content begins with `<html>` so `pd.read_excel()` will reject it. Use `pd.read_html()` only. Extract the first table returned, rename columns to `plazo_days` and the relevant value column. Determine the exact download mechanism by inspecting the BCP page — use browser automation if a direct download link is not available.
+
+**Corporate NSS curves:** The Superintendency page requires a button click to generate the CSV download. Use Selenium or Playwright. Parse with `pd.read_csv(encoding='utf-8-sig')` to handle UTF-8 with BOM which is common from BCP sources.
+
+**CDA XLSX:** Use `pd.read_excel()` with `openpyxl` engine. Determine the exact download mechanism by inspecting the BCP CDA page. Each monthly sheet (`CDA_ML_MMYYYY`, `CDA_ME_MMYYYY`) has heavy NaN padding. Target data rows by iterating until a cell containing `'DÍAS'` is found in column index 2 — this marks the start of the data. Extract column index 2 (tenor label), column index 7 (Bancos rate), and column index 8 (Financieras rate). Stop when a row contains `'OBSERVACIONES'` or `'Fuente'`. Convert tenor labels to days by extracting the numeric value (e.g. `'180 DÍAS'` → 180, `'720 DÍAS'` → 720).
+
+## Handling Missing Data
+
+- CDA tenor buckets with NaN in both Bancos and Financieras columns are skipped — they represent tenors with no activity that month
+- If only one institution type has a rate at a given tenor, store that rate and leave the other as NULL
+- Corporate USD AAA curve: if unavailable for a given month, log to `curve_metadata` with a note and skip — do not fail the pipeline
+- Any source that fails validation retains the prior month's snapshot as the active curve
