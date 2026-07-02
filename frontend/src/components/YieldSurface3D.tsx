@@ -16,6 +16,7 @@ interface SurfaceData {
   z_max: number | null;
   color_min: number | null;
   color_max: number | null;
+  flagged?: { date: string; reason: string }[];
 }
 
 interface Props {
@@ -104,9 +105,16 @@ export default function YieldSurface3D({
   if (!data) return <div className="surface-msg">Loading surface…</div>;
 
   return (
-    <Plot
-      data={traces}
-      layout={{
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      {data.flagged && data.flagged.length > 0 && (
+        <div className="surface-flag" title={data.flagged.map((f) => `${f.date}: ${f.reason}`).join("\n")}>
+          {data.flagged.length} snapshot{data.flagged.length > 1 ? "s" : ""} hidden
+          (data quality): {data.flagged.map((f) => f.date).join(", ")}
+        </div>
+      )}
+      <Plot
+        data={traces}
+        layout={{
         autosize: true,
         paper_bgcolor: "transparent",
         margin: { l: 0, r: 0, t: 10, b: 0 },
@@ -120,9 +128,10 @@ export default function YieldSurface3D({
           aspectratio: { x: 1.15, y: 1.7, z: 0.7 },
         },
       }}
-      config={{ responsive: true, displaylogo: false }}
-      useResizeHandler
-      style={{ width: "100%", height: "100%" }}
-    />
+        config={{ responsive: true, displaylogo: false }}
+        useResizeHandler
+        style={{ width: "100%", height: "100%" }}
+      />
+    </div>
   );
 }

@@ -22,6 +22,8 @@ from datetime import date
 
 import numpy as np
 
+from crfa.data_quality import suspect_sovereign_dates
+
 # Config for the curves we can currently surface. Extensible: add USD sovereign,
 # corporate (by rating), and CDA here once those tables are populated.
 CURVE_CONFIGS = {
@@ -72,12 +74,17 @@ def build_surface(
         tv[0].append(t_days)
         tv[1].append(float(value))
 
-    dates = sorted(by_date)
+    # Data-quality flag: exclude suspect snapshots (source-side fit artifacts)
+    # from the surface, but report them so the UI can note what was hidden.
+    flagged = suspect_sovereign_dates(conn) if curve == "sovereign_pyg" else {}
+    dates = [d for d in sorted(by_date) if d not in flagged]
+    flagged_list = [{"date": d, "reason": r} for d, r in sorted(flagged.items())]
+
     if not dates:
         return {
             "curve": curve, "label": cfg["label"],
             "tenor_years": [], "dates": [], "time_years": [], "z": [],
-            "z_min": None, "z_max": None,
+            "z_min": None, "z_max": None, "flagged": flagged_list,
         }
 
     tenor_grid_days = np.arange(tenor_step_days, max_tenor_days + 1, tenor_step_days,
@@ -121,4 +128,5 @@ def build_surface(
         "z_max": round(float(vals.max()), 4),
         "color_min": color_min,
         "color_max": color_max,
+        "flagged": flagged_list,
     }

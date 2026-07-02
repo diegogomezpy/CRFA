@@ -45,6 +45,29 @@
   padding: 24px;
 }
 
+.surface-flag {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  z-index: 2;
+  max-width: 60%;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  color: #8a6d00;
+  background: rgba(255, 244, 214, 0.92);
+  border: 1px solid rgba(220, 180, 60, 0.6);
+  cursor: help;
+}
+
+@media (prefers-color-scheme: dark) {
+  .surface-flag {
+    color: #f0d68a;
+    background: rgba(60, 50, 20, 0.9);
+    border-color: rgba(150, 120, 40, 0.6);
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .surface-container {
     background: #17171c;
