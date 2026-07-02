@@ -28,19 +28,21 @@ Build and test the PYG sovereign zero curve scraper.
 
 **Tasks:**
 - Inspect the BCP page at `https://www.bcp.gov.py/webapps/web/cupon/curva/semanal` and determine the exact download mechanism
-- Fetch the HTML-as-XLS file and parse with `pd.read_html()`
-- Convert yields from basis points to percentage
+- Render the page with Playwright (headless Chromium clears the Cloudflare challenge) and extract the hidden `<table id="datatable">` via the DOM — `pd.read_html()` cannot parse this table
+- Store yields as-is — the source values are **already nominal annual %** (not basis points, despite earlier docs); no conversion
 - Write to `sovereign_pyg_zero` table
 - Log to `curve_metadata`
 - Run validation checks from `data/ingestion.md`
-- Pull full historical history available on the BCP site on first run
+- Pull full historical history (via the `availableDates` array + `#form-fecha` POST) on first run
 
 **Completion criteria:**
-- Exactly 3,650 rows written per monthly snapshot
+- Exactly 3,650 rows written for the current monthly snapshot (historical snapshots are legitimately shorter — see `data/ingestion.md` relaxed checks)
 - All yields positive and below 30%
-- Curve broadly upward sloping
+- Current monthly curve broadly upward sloping
 - Metadata row written with status SUCCESS
 - Re-running the scraper for the same month does not create duplicate rows
+
+**Status: DONE** — implemented in `backend/crfa/ingestion/sovereign_pyg.py` + `bcp_browser.py`; 110 snapshots (2017–2026) ingested.
 
 ---
 

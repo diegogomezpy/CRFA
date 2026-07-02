@@ -21,9 +21,15 @@ On first run, pull the full historical history available on the BCP website for 
 ## Validation Checks
 
 ### Sovereign PYG zero curve
+Strict checks (applied to the **current monthly snapshot** — the latest available date):
 - Exactly 3,650 tenor points present
 - All yields positive and below 30%
 - Curve broadly upward sloping — average yield in the 5-10yr bucket exceeds average yield in the 0-1yr bucket
+
+Relaxed checks (applied to **historical backfill** snapshots — BCP curve coverage grew over time, so older curves are legitimately shorter, and some months are genuinely inverted):
+- Tenor points contiguous from day 1 (1..N)
+- All yields positive and below 30%
+- Row count and slope not enforced (historical curves range from ~540 points in 2017 to 3,650; 2023 months can be inverted)
 
 ### FX forward curve
 - Exactly 1,095 tenor points present
@@ -54,7 +60,7 @@ All rates stored as nominal annual percentage (%). Conversions applied during in
 
 | Source | Raw unit | Conversion |
 |---|---|---|
-| Sovereign PYG zero curve | Basis points | Divide by 100 |
+| Sovereign PYG zero curve | Already nominal annual % | No conversion (confirmed 2026-07; not basis points) |
 | FX forward curve | PYG/USD price | No conversion |
 | USD sovereign zero curve | Decimal (derived) | Multiply by 100 |
 | Corporate NSS curves | Decimal | Multiply by 100 |

@@ -20,7 +20,7 @@ Stores the monthly BCP PYG sovereign zero coupon curve.
 | `yield_pct` | REAL | Zero coupon yield as nominal annual percentage (e.g. 5.36) |
 
 **Primary key:** `(as_of_date, plazo_days)`
-**Source unit:** Basis points → divide by 100 on ingestion
+**Source unit:** Already nominal annual % — no conversion on ingestion (confirmed 2026-07; the earlier "basis points" note was incorrect)
 
 ---
 

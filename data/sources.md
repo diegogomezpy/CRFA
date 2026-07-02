@@ -6,11 +6,12 @@ All data sources are published by the Banco Central del Paraguay (BCP) or its Su
 
 **Publisher:** BCP
 **URL:** https://www.bcp.gov.py/webapps/web/cupon/curva/semanal
-**Format:** HTML table disguised as .xls download. Parse with `pd.read_html()` — do not use `pd.read_excel()` as the file is not a true XLS binary.
-**Structure:** Two columns — `Plazo` (days, 1 to 3,650) and `Tasa Interés` (yield in basis points, e.g. 536 = 5.36%).
+**Access mechanism (confirmed 2026-07):** The page is behind a Cloudflare managed challenge — a plain `requests`/`curl` fetch returns HTTP 403. Headless Chromium (Playwright) clears the challenge automatically. The curve data lives in a hidden `<table id="datatable">` (`display:none`) that renders server-side for the date in the hidden `#fecha` input. `pd.read_html()` **cannot** parse this table (fails across lxml/bs4/html5lib on the JS-rendered fragment), so rows are extracted directly from the DOM. The "PLANILLA" button is a separate POST to `…/semanal/xls`, not used.
+**Structure:** Two columns — `Plazo` (days, 1 to 3,650) and `Tasa Interes` (yield). **Unit: values are already nominal annual percentages** (e.g. day 1 = 5.36 → 5.36%). The earlier "basis points, divide by 100" description was incorrect — no conversion is applied.
 **Coverage:** Daily resolution from 1 day to 10 years (3,650 tenor points).
 **Frequency:** Monthly, published following the BCP auction with a one-day lag.
-**Notes:** Provides a complete pre-interpolated sovereign zero coupon curve. No curve fitting required on our end for the sovereign layer. Full historical history available on the BCP site — pull on first run.
+**History:** The page embeds a JS `availableDates` array (`YYYYMMDD` strings — 110 snapshots from 2017-05-24 as of 2026-07). Historical snapshots are loaded by setting `#fecha` and submitting the `#form-fecha` POST form inside the live browser (POSTing outside the browser re-triggers Cloudflare). Full history is pulled on first run.
+**Notes:** Provides a complete pre-interpolated sovereign zero coupon curve. No curve fitting required on our end for the sovereign layer.
 
 ---
 
