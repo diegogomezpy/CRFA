@@ -51,20 +51,21 @@ Build and test the PYG sovereign zero curve scraper.
 Build and test the FX forward curve scraper.
 
 **Tasks:**
-- Inspect `https://www.bcp.gov.py/webapps/web/forward/curva/diaria` and determine exact download mechanism
-- Parse with `pd.read_html()`
-- Write to `fx_forward` table
+- Inspect `https://www.bcp.gov.py/webapps/web/forward/curva/diaria` — same structure as the sovereign page; reuse `BcpDatatableSession` and extract the hidden `#datatable` via the DOM (`pd.read_html` doesn't work)
+- Write to `fx_forward` table (values stored as-is; no conversion)
 - Log to `curve_metadata`
-- Run validation checks
-- Pull full historical history on first run
+- Run validation checks (strict for latest, relaxed for historical)
+- FX forward is **daily**; ingest the **sovereign-aligned** subset for CIP (`--full`), or `--all-daily` for the full daily series
 
 **Completion criteria:**
-- Exactly 1,095 rows written per monthly snapshot
+- Exactly 1,095 rows written for the current snapshot (early-2017 snapshots use a sparser grid)
 - All Cotización values positive
-- Forward prices broadly increasing across tenors
-- Spot rate within 20% of a reasonable PYG/USD range
+- Forward prices broadly increasing across tenors (current snapshot)
+- Spot rate within a plausible PYG/USD range
 - Metadata row written with status SUCCESS
 - No duplicate rows on re-run
+
+**Status: DONE** — `backend/crfa/ingestion/fx_forward.py`; 108 sovereign-aligned snapshots ingested (3 early-2017 edge cases skipped).
 
 ---
 

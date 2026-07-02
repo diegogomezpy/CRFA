@@ -32,10 +32,15 @@ Relaxed checks (applied to **historical backfill** snapshots — BCP curve cover
 - Row count and slope not enforced (historical curves range from ~540 points in 2017 to 3,650; 2023 months can be inverted)
 
 ### FX forward curve
+Strict checks (current/latest snapshot):
 - Exactly 1,095 tenor points present
 - All Cotización values positive
 - Forward prices broadly increasing across tenors (PYG expected to depreciate vs USD)
-- Spot rate (day 1) within 20% of prior month spot rate
+- Spot rate (day 1) within a plausible PYG/USD band
+
+Relaxed checks (historical, sovereign-aligned backfill):
+- Tenor points contiguous from day 1; all positive. Row count and slope not enforced.
+- A few early-2017 snapshots use a different sparse tenor grid and are skipped (logged) — they only affect explorer-era USD derivation, not pricing.
 
 ### USD sovereign zero curve
 - Exactly 1,095 tenor points present

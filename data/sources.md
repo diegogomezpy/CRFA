@@ -19,11 +19,12 @@ All data sources are published by the Banco Central del Paraguay (BCP) or its Su
 
 **Publisher:** BCP
 **URL:** https://www.bcp.gov.py/webapps/web/forward/curva/diaria
-**Format:** HTML table disguised as .xls download. Same parsing approach as sovereign zero curve.
-**Structure:** Two columns — `Plazo` (days, 1 to 1,095) and `Cotización` (PYG/USD forward price).
+**Access mechanism (confirmed 2026-07):** Identical structure to the sovereign zero page — Cloudflare challenge (needs headless Chromium), hidden `<table id="datatable">`, `#form-fecha` POST, embedded `availableDates`. Same `BcpDatatableSession` reused; rows extracted via the DOM. Columns `Plazo` / `Cotización`; values stored as-is (no conversion).
+**Structure:** Two columns — `Plazo` (days, 1 to 1,095) and `Cotización` (PYG/USD forward price, e.g. spot ≈ 6082).
 **Coverage:** Daily resolution from 1 day to 3 years (1,095 tenor points).
-**Frequency:** Monthly, same publication cycle as sovereign zero curve.
-**Notes:** Used to derive the USD sovereign zero curve via covered interest rate parity. The spot rate is taken as the Cotización at day 1. Coverage is limited to 3 years — USD sovereign rates beyond this tenor cannot be derived from this curve alone. Full historical history available on the BCP site — pull on first run.
+**Frequency:** Published **daily** (~2,081 dates back to 2017-05), not monthly as previously stated. Early-2017 snapshots use a different, sparser tenor grid.
+**Ingestion scope:** Its only Phase 1 use is the CIP derivation of the USD sovereign curve, which aligns FX forward to each monthly sovereign snapshot. The default full pull ingests the **sovereign-aligned** subset (exact date, or nearest prior business day for the ~12 early sovereign dates the FX series lacks). `--all-daily` pulls the full daily history if needed.
+**Notes:** Used to derive the USD sovereign zero curve via covered interest rate parity. The spot rate is the Cotización at day 1. Coverage limited to 3 years — USD sovereign rates beyond this tenor cannot be derived from this curve alone.
 
 ---
 
