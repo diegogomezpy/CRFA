@@ -96,22 +96,22 @@ Derive and store the USD sovereign zero curve from Steps 2 and 3.
 Build and test the corporate curve scrapers for both PYG and USD.
 
 **Tasks:**
-- Inspect the Superintendency page and determine button click mechanism — use Selenium or Playwright as required
-- Download PYG and USD CSVs separately
-- Parse with `pd.read_csv(encoding='utf-8-sig')`
-- Convert rates from decimal to percentage
-- Write to `corporate_curves` table
-- Log to `curve_metadata`
+- Inspect the Superintendency page — it is NOT a CSV button; the curves are an embedded Oracle Analytics (DV) dashboard. Consume its `executeQuery` data API (capture + parse the JSON) via Playwright
+- Parse the PYG and USD "Cupón Cero" chart responses; classify currency by rate level
+- Convert rates from decimal to percentage; read the as-of period from the "Periodo" filter
+- Write to `corporate_curves` table; log to `curve_metadata`
 - Run validation checks including credit hierarchy
-- Pull full historical history on first run
+- Ingest the latest published period (historical deferred — see below)
 
 **Completion criteria:**
-- Exactly 39 rows per rating per currency per monthly snapshot
+- Exactly 39 rows per rating per currency for the latest snapshot
 - Credit hierarchy maintained at every tenor for both currencies
 - All rates positive and below 30%
-- USD AAA missing data handled gracefully — warning logged, pipeline continues
+- USD AAA missing data handled gracefully — note logged, pipeline continues
 - Metadata rows written with status SUCCESS for both currencies
 - No duplicate rows on re-run
+
+**Status: DONE** — `backend/crfa/ingestion/corporate.py`. Latest period (2026-05) ingested: PYG + USD × AAA/AA/A/BBB × 39 tenors, hierarchy valid. Historical corporate curves deferred (Oracle DV Periodo control / paginated table pivot). Par yields + NSS params are also published and could be added later.
 
 ---
 

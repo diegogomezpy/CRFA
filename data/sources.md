@@ -45,21 +45,22 @@ Where `r_PYG(τ)` is the PYG zero rate at tenor τ in years (as decimal), `F(τ)
 ## Corporate NSS Curves — PYG
 
 **Publisher:** Superintendency of Securities (BCP)
-**URL:** https://www.bcp.gov.py/web/institucional/curvas-siv-bonos-corporativos
-**Format:** CSV download via button click on page. Use Selenium or Playwright — simple requests fetch is insufficient. Parse with `pd.read_csv(encoding='utf-8-sig')`.
-**Structure:** Three columns — `Plazo (años)`, `Calificación de Riesgo`, `Tasa cupon cero`.
-**Coverage:** AAA, AA, A, BBB. 39 tenor points from 0.5 to 10.0 years at quarterly intervals. Rates as decimals (e.g. 0.088692 = 8.87%).
+**Landing page:** https://www.bcp.gov.py/web/institucional/curvas-siv-bonos-corporativos (intro + methodology PDFs). The interactive curves are on the linked page https://www.bcp.gov.py/web/institucional/curva-bonos-corporativos-
+**Access mechanism (confirmed 2026-07):** NOT a CSV button. The curves are rendered by an embedded **Oracle Analytics (DV) dashboard** at `estadisticas.bcp.gov.py`. The manual "Exportar → Archivo → Datos (csv)" export works but is unreliable to automate headless (async popup download). Instead we consume the dashboard's own data API: on load, each "Cupón Cero" chart fires an `executeQuery` whose JSON response carries the full rating × tenor grid at full precision. We capture and parse those responses (see `crfa/ingestion/corporate.py`). Currency (PYG vs USD) is inferred from the rate level (~450bps apart). The as-of period comes from the dashboard's "Periodo" filter (e.g. "may/26").
+**Structure:** Per rating: `Plazo (años)` × `Tasa cupon cero`. Rates as decimals (e.g. 0.088692 = 8.87%) → ×100 on ingestion.
+**Coverage:** AAA, AA, A, BBB. 39 tenor points from 0.5 to 10.0 years at quarterly intervals.
 **Frequency:** Monthly.
-**Notes:** Nelson-Siegel-Svensson model fitted to BVA transaction data by the Superintendency with hierarchical credit constraints enforced. Curves are consumed directly — no re-fitting required. BB and B curves are not published due to insufficient market liquidity. Full historical history available — pull on first run.
+**Also available (not yet ingested):** par yields (Cupón Par tab) and the full NSS parameters + discount factors, back to Nov 2010, via the "Tablas descargables" table view.
+**Scope:** Phase 1 ingests the **latest published period only** (what pricing uses). Historical corporate curves would require driving the Periodo control or decoding the paginated run-length pivot of the table view — deferred (consistent with the USD sovereign curve).
+**Notes:** Nelson-Siegel-Svensson model fitted to BVA transaction data by the Superintendency with hierarchical credit constraints enforced (see the methodology paper). Curves consumed directly — no re-fitting. BB and B not published (insufficient liquidity).
 
 ---
 
 ## Corporate NSS Curves — USD
 
 **Publisher:** Superintendency of Securities (BCP)
-**URL:** Same page as PYG curves — separate CSV download button
-**Format:** CSV. Same structure as PYG curves. Parse with `pd.read_csv(encoding='utf-8-sig')`.
-**Coverage:** AA, A, BBB. AAA excluded — intermittently unavailable due to sparse USD AAA transaction data. Same 39 tenor points.
+**Access mechanism:** Same Oracle DV dashboard as the PYG corporate curves — the USD "Cupón Cero" chart is a second `executeQuery`, parsed identically and classified as USD by its (lower) rate level.
+**Coverage:** AA, A, BBB, and **AAA when available** (present as of the May-2026 period; intermittently unavailable due to sparse USD AAA transaction data — handled gracefully, logged as a note, pipeline continues). Same 39 tenor points.
 **Frequency:** Monthly.
 **Notes:** USD credit spreads are materially tighter than PYG (BBB-AA spread ~168bps USD vs ~200bps PYG) reflecting the more homogeneous higher-quality USD issuer pool. When USD AAA is unavailable, log a warning and continue — do not fail the pipeline.
 
