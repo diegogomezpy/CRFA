@@ -22,20 +22,22 @@ _OUT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public"
 
 
 def main() -> int:
-    curve = sys.argv[1] if len(sys.argv) > 1 else "sovereign_pyg"
-    if curve not in CURVE_CONFIGS:
-        print(f"unknown curve {curve!r}; known: {sorted(CURVE_CONFIGS)}", file=sys.stderr)
-        return 2
-
-    with get_connection(config.DB_PATH) as conn:
-        payload = build_surface(conn, curve)
+    # No arg -> generate every curve; otherwise the named one(s).
+    curves = sys.argv[1:] or list(CURVE_CONFIGS)
+    for curve in curves:
+        if curve not in CURVE_CONFIGS:
+            print(f"unknown curve {curve!r}; known: {sorted(CURVE_CONFIGS)}", file=sys.stderr)
+            return 2
 
     _OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = _OUT_DIR / f"surface_{curve}.json"
-    out.write_text(json.dumps(payload), encoding="utf-8")
-    print(f"wrote {out}  ({len(payload['dates'])} dates x "
-          f"{len(payload['tenor_years'])} tenors, "
-          f"{out.stat().st_size // 1024} KB)")
+    with get_connection(config.DB_PATH) as conn:
+        for curve in curves:
+            payload = build_surface(conn, curve)
+            out = _OUT_DIR / f"surface_{curve}.json"
+            out.write_text(json.dumps(payload), encoding="utf-8")
+            print(f"wrote {out.name}  ({len(payload['dates'])} dates x "
+                  f"{len(payload['tenor_years'])} tenors, "
+                  f"{out.stat().st_size // 1024} KB)")
     return 0
 
 

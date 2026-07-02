@@ -8,6 +8,7 @@ const Plot = createPlotlyComponent(Plotly);
 interface SurfaceData {
   curve: string;
   label: string;
+  z_label: string;
   tenor_years: number[];
   dates: string[];
   time_years: number[];
@@ -44,6 +45,8 @@ export default function YieldSurface3D({
     };
   }, [src]);
 
+  const zLabel = data?.z_label ?? "Value";
+
   const traces = useMemo(() => {
     if (!data) return [];
 
@@ -59,10 +62,10 @@ export default function YieldSurface3D({
       cmax: data.color_max ?? data.z_max ?? undefined,
       opacity: 0.88,
       showscale: true,
-      colorbar: { title: { text: "Yield %" }, thickness: 14, len: 0.6 },
+      colorbar: { title: { text: zLabel }, thickness: 14, len: 0.6 },
       contours: { z: { show: true, usecolormap: true, width: 1 } },
       hovertemplate:
-        "Tenor %{x:.2f}y<br>Year %{y:.2f}<br>Yield %{z:.2f}%<extra></extra>",
+        `Tenor %{x:.2f}y<br>Year %{y:.2f}<br>${zLabel}: %{z:.2f}<extra></extra>`,
     };
 
     // Ribs: one polyline per actual as-of date, broken by nulls between dates.
@@ -123,7 +126,7 @@ export default function YieldSurface3D({
         scene: {
           xaxis: { title: { text: "Tenor (years)" } },
           yaxis: { title: { text: "As-of date (year)" }, dtick: 1 },
-          zaxis: { title: { text: "Yield (%)" } },
+          zaxis: { title: { text: zLabel } },
           camera: { eye: { x: 1.7, y: -1.7, z: 0.85 } },
           aspectratio: { x: 1.15, y: 1.7, z: 0.7 },
         },
