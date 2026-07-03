@@ -27,10 +27,11 @@ from crfa.viz.credit_spreads import (  # noqa: E402
     build_credit_spread_surface,
     build_credit_spreads,
 )
-from crfa.viz.plotting import darken, graded_colorscale, rib_trace, zrange  # noqa: E402
+from crfa.viz.plotting import rib_trace, zrange  # noqa: E402
 
 _OUT = Path(__file__).resolve().parents[2] / "viz_html"
 _COLORS = {"AAA": "#f0b400", "AA": "#2d6cdf", "A": "#e0674f", "BBB": "#7b1fa2"}
+_RIB = "rgba(20,20,30,0.55)"
 
 
 def build_ladder(conn, currency: str) -> go.Figure | None:
@@ -64,27 +65,30 @@ def build_surface(conn, currency: str) -> go.Figure | None:
     series = [(rt, s) for rt, s in series if s["dates"]]
     if not series:
         return None
-    # Shared value range so colour intensity is comparable across the stack.
-    cmin, cmax = zrange([s["z"] for _, s in series])
     span = (min(s["dates"][0] for _, s in series)[:7],
             max(s["dates"][-1] for _, s in series)[:7])
 
+    # Each rating is a standalone Viridis surface scaled to its *own* value range,
+    # so the full colour spectrum reads its gradient (deselect the others in the
+    # legend to isolate one). Surface + ribs share a legendgroup so toggling a
+    # rating hides both.
     fig = go.Figure()
     for rating, s in series:
-        color = _COLORS[rating]
+        smin, smax = zrange([s["z"]])
         fig.add_trace(go.Surface(
             x=s["tenor_years"], y=s["time_years"], z=s["z"], name=rating,
-            colorscale=graded_colorscale(color), cmin=cmin, cmax=cmax,
-            showscale=False, opacity=0.85, showlegend=True, connectgaps=False,
+            legendgroup=rating, colorscale="Viridis", cmin=smin, cmax=smax,
+            showscale=False, opacity=0.9, showlegend=True, connectgaps=False,
             hovertemplate=f"{rating}<br>Tenor %{{x}}y<br>Year %{{y:.1f}}<br>"
                           f"Spread %{{z:.0f}} bps<extra></extra>"))
-        # Ribs at the real observation dates (broken across the >3y USD holes).
         fig.add_trace(rib_trace(s["tenor_years"], s["time_years"], s["z"],
-                                name=f"{rating} observed", color=darken(color, 0.45)))
+                                name=f"{rating} observed", legendgroup=rating,
+                                color=_RIB))
     fig.update_layout(
         title=f"{currency} credit spread surfaces — AAA/AA/A/BBB over sovereign "
-              f"({span[0]}→{span[1]})",
+              f"({span[0]}→{span[1]})  ·  toggle a rating in the legend to isolate it",
         height=780, legend_title_text="Rating",
+        legend=dict(groupclick="togglegroup"),
         scene=dict(
             xaxis=dict(title="Tenor (years)"),
             yaxis=dict(title="As-of date (year)", dtick=2),

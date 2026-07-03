@@ -57,8 +57,14 @@ def zrange(zs, *, robust: bool = True) -> tuple[float | None, float | None]:
     return min(vals), max(vals)
 
 
-def rib_trace(tenors, times, z, *, name: str, color: str, width: int = 2) -> go.Scatter3d:
-    """Observed-curve ribs: a polyline per date, gaps (None) across hole cells."""
+def rib_trace(tenors, times, z, *, name: str, color: str, width: int = 2,
+              legendgroup: str | None = None) -> go.Scatter3d:
+    """Observed-curve ribs: a polyline per date, gaps (None) across hole cells.
+
+    Pass ``legendgroup`` (matching the paired surface) so that deselecting the
+    series in the legend hides its ribs too (with ``legend.groupclick`` at its
+    default ``"togglegroup"``).
+    """
     rx: list = []
     ry: list = []
     rz: list = []
@@ -72,4 +78,5 @@ def rib_trace(tenors, times, z, *, name: str, color: str, width: int = 2) -> go.
         rz.append(None)
     return go.Scatter3d(name=name, mode="lines", x=rx, y=ry, z=rz,
                         line=dict(color=color, width=width),
+                        legendgroup=legendgroup,
                         hoverinfo="skip", showlegend=False)

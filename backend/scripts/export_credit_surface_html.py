@@ -18,11 +18,11 @@ import plotly.graph_objects as go  # noqa: E402
 
 from crfa import config  # noqa: E402
 from crfa.db import get_connection  # noqa: E402
-from crfa.viz.plotting import darken, graded_colorscale, rib_trace, zrange  # noqa: E402
+from crfa.viz.plotting import rib_trace, zrange  # noqa: E402
 
 _OUT = Path(__file__).resolve().parents[2] / "viz_html"
-_COLORS = {"AAA": "#f0b400", "AA": "#2d6cdf", "A": "#e0674f", "BBB": "#7b1fa2"}
 _RATINGS = ["AAA", "AA", "A", "BBB"]
+_RIB = "rgba(20,20,30,0.55)"
 
 
 def _dec_year(iso: str) -> float:
@@ -56,26 +56,31 @@ def build_figure(conn, currency: str) -> go.Figure | None:
                 present = True
         if present:
             zmats.append((rating, z))
-    cmin, cmax = zrange([z for _, z in zmats])
 
+    # Each rating is a standalone Viridis surface scaled to its own value range,
+    # so the full colour spectrum reads its gradient (deselect the others in the
+    # legend to isolate one). Surface + ribs share a legendgroup so toggling a
+    # rating hides both.
     fig = go.Figure()
     for rating, z in zmats:
-        color = _COLORS[rating]
+        smin, smax = zrange([z])
         fig.add_trace(go.Surface(
             x=tenors, y=times, z=z, name=f"{rating}",
-            colorscale=graded_colorscale(color), cmin=cmin, cmax=cmax,
-            showscale=False, opacity=0.85, showlegend=True,
+            legendgroup=rating, colorscale="Viridis", cmin=smin, cmax=smax,
+            showscale=False, opacity=0.9, showlegend=True,
             hovertemplate=f"{rating}<br>Tenor %{{x}}y<br>Year %{{y:.1f}}<br>"
                           f"Yield %{{z:.2f}}%<extra></extra>",
         ))
         # Ribs trace the real observed monthly curves (39-pt grid, holes broken).
         fig.add_trace(rib_trace(tenors, times, z, name=f"{rating} observed",
-                                color=darken(color, 0.45)))
+                                legendgroup=rating, color=_RIB))
 
     fig.update_layout(
         title=f"{currency} corporate NSS credit surfaces — AAA/AA/A/BBB "
-              f"({len(dates)} months, {dates[0][:7]}→{dates[-1][:7]})",
+              f"({len(dates)} months, {dates[0][:7]}→{dates[-1][:7]})"
+              f"  ·  toggle a rating in the legend to isolate it",
         height=780, legend_title_text="Rating",
+        legend=dict(groupclick="togglegroup"),
         scene=dict(
             xaxis=dict(title="Tenor (years)"),
             yaxis=dict(title="As-of date (year)", dtick=2),
