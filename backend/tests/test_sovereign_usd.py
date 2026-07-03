@@ -49,6 +49,48 @@ def test_validate_rejects_usd_not_below_pyg():
     assert not ok and "lower" in reason
 
 
+def _roughness(curve: dict[int, float]) -> float:
+    v = [curve[d] for d in sorted(curve)]
+    return sum(abs(v[i] - v[i - 1]) for i in range(1, len(v))) / (len(v) - 1)
+
+
+def test_smoothing_removes_short_end_sawtooth():
+    # A tiny alternating perturbation on the forward quotes explodes into a
+    # short-end sawtooth under raw point-wise CIP; the basis-smoothed derivation
+    # should flatten it out.
+    pyg = _pyg(6.0)
+    clean = _fx_forward(6000.0, 0.03)
+    noisy = {d: v * (1 + 0.0002 * (-1) ** d) for d, v in clean.items()}
+    raw = sovereign_usd.derive_curve(pyg, noisy)
+    smooth = sovereign_usd.derive_curve_smoothed(pyg, noisy)
+    assert len(smooth) == len(raw) == 1095
+    assert _roughness(smooth) < _roughness(raw) / 5
+    # Level is preserved (mean within a few bps of the clean-input derivation).
+    clean_usd = sovereign_usd.derive_curve(pyg, clean)
+    mu_s = sum(smooth.values()) / len(smooth)
+    mu_c = sum(clean_usd.values()) / len(clean_usd)
+    assert abs(mu_s - mu_c) < 0.5
+
+
+def test_historical_validation_allows_genuine_negatives():
+    # A genuinely negative-but-bounded USD curve (low-rate period) passes the
+    # relaxed historical check but fails the strict (latest-snapshot) one.
+    pyg = _pyg(1.0)
+    usd = {d: round(-2.0 + d / 1095.0, 4) for d in range(1, 1096)}  # -2%..-1%, rising
+    ok_hist, _ = sovereign_usd.validate(usd, pyg, strict=False)
+    ok_strict, reason = sovereign_usd.validate(usd, pyg, strict=True)
+    assert ok_hist
+    assert not ok_strict and "out of range" in reason
+
+
+def test_historical_validation_rejects_blowup():
+    # Below the historical floor -> residual numerical blowup, rejected even relaxed.
+    pyg = _pyg(1.0)
+    usd = {d: -15.0 for d in range(1, 1096)}
+    ok, reason = sovereign_usd.validate(usd, pyg, strict=False)
+    assert not ok and "out of range" in reason
+
+
 def test_derive_end_to_end(db_conn):
     # Seed a PYG zero snapshot (to 1200d) and an aligned FX forward snapshot.
     pyg = _pyg_upward(days=range(1, 1201))

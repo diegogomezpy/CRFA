@@ -16,19 +16,31 @@ For each PYG sovereign snapshot we align the FX forward snapshot on-or-before
 that date (the FX series was ingested sovereign-aligned in Step 3). The derived
 curve is stored under the sovereign snapshot's as_of_date.
 
-Phase 1 scope: derive the **latest** snapshot only (what pricing uses). A
-historical backfill (``--full``) is available but unreliable — point-wise CIP is
-numerically unstable at the ultra-short end (annualizing a few-day forward
-premium via ``^(1/τ)`` amplifies noise) and legitimately yields *negative* local
-USD rates in low-rate periods (e.g. 2020-21, when PYG rates fell below the
-FX-implied depreciation). A robust historical USD curve needs short-end
-smoothing/bootstrapping, which is out of scope (decisions.md: "CIP, no
-re-fitting"); it is deferred.
+Two derivations live here:
+
+* ``derive_curve`` — the raw point-wise CIP primitive. Correct in the mean, but
+  numerically unstable at the ultra-short end (annualizing a few-day forward
+  premium via ``^(1/τ)`` amplifies FX-quote rounding into a sawtooth), which is
+  why it is only safe on the latest, cleanest snapshot.
+* ``derive_curve_smoothed`` — the production derivation used for **all** snapshots,
+  latest and historical. It works on the *basis* p(τ) = r_PYG(τ) − r_USD(τ),
+  which is smooth well beyond the noisy short end, then (a) bootstraps the short
+  end by holding the basis flat at its first reliable tenor and (b) applies a
+  light Savitzky–Golay smooth. This removes the sawtooth without distorting the
+  genuine curve level — including the *negative* local-USD rates that legitimately
+  appear in low-rate periods (e.g. 2020-22, when PYG rates fell near zero while
+  forwards implied little PYG depreciation). Historical snapshots are validated
+  with a relaxed band that permits those negatives; the latest snapshot keeps the
+  strict positive/increasing checks pricing relies on.
 """
 
 from __future__ import annotations
 
+import math
 import sqlite3
+
+import numpy as np
+from scipy.signal import savgol_filter
 
 from crfa.ingestion.common import (
     log_metadata,
@@ -46,13 +58,19 @@ MAX_TENOR_DAYS = 1095
 EXPECTED_ROWS = 1095
 _MIN_TENOR_POINTS = 30
 _MAX_YIELD_PCT = 20.0
+_MIN_YIELD_PCT_HIST = -8.0        # historical curves may be genuinely negative
+
+# Smoothing controls (see derive_curve_smoothed).
+SHORT_CUTOFF_DAYS = 60            # below this the basis is bootstrapped flat
+SMOOTH_WINDOW = 121              # Savitzky–Golay window (~4 months of tenor)
+SMOOTH_POLY = 2
 
 
 # --- Pure derivation / validation -------------------------------------------
 
 def derive_curve(pyg_by_day: dict[int, float],
                  fx_by_day: dict[int, float]) -> dict[int, float]:
-    """CIP-derive USD zero yields (%). Inputs: {day: pyg_yield_pct}, {day: fx_price}."""
+    """Raw point-wise CIP USD zero yields (%). {day: pyg_yield_pct}, {day: fx_price}."""
     spot = fx_by_day.get(1)
     if not spot:
         return {}
@@ -71,6 +89,46 @@ def derive_curve(pyg_by_day: dict[int, float],
     return out
 
 
+def _odd_window(target: int, n: int) -> int:
+    """Largest odd Savitzky–Golay window <= target and < n (0 if too short)."""
+    w = min(target, n if n % 2 else n - 1)
+    if w % 2 == 0:
+        w -= 1
+    return w if w >= 5 else 0
+
+
+def derive_curve_smoothed(
+    pyg_by_day: dict[int, float],
+    fx_by_day: dict[int, float],
+    *,
+    cutoff_days: int = SHORT_CUTOFF_DAYS,
+    window: int = SMOOTH_WINDOW,
+    poly: int = SMOOTH_POLY,
+) -> dict[int, float]:
+    """Production USD zero derivation: basis-smoothed with short-end bootstrap.
+
+    Steps: raw CIP → basis p(day)=r_PYG−r_USD → hold p flat below ``cutoff_days``
+    (the short end is unreliable) → light Savitzky–Golay smooth → r_USD = r_PYG − p.
+    Preserves genuine level (incl. negatives) while removing the short-end sawtooth.
+    """
+    raw = derive_curve(pyg_by_day, fx_by_day)
+    if len(raw) < _MIN_TENOR_POINTS:
+        return {}
+    days = sorted(raw)
+    basis = np.array([pyg_by_day[d] - raw[d] for d in days])  # in %
+
+    # Bootstrap: hold the basis flat at the first tenor >= cutoff (or the first
+    # available tenor if the curve is shorter than the cutoff).
+    ci = next((i for i, d in enumerate(days) if d >= cutoff_days), 0)
+    basis[:ci] = basis[ci]
+
+    w = _odd_window(window, len(basis))
+    if w:
+        basis = savgol_filter(basis, w, poly)
+
+    return {d: round(pyg_by_day[d] - float(basis[i]), 4) for i, d in enumerate(days)}
+
+
 def validate(usd: dict[int, float], pyg_by_day: dict[int, float], *,
              strict: bool = True) -> tuple[bool, str | None]:
     n = len(usd)
@@ -81,9 +139,13 @@ def validate(usd: dict[int, float], pyg_by_day: dict[int, float], *,
     if days != list(range(1, n + 1)):
         return False, f"plazo_days not contiguous from 1 (n={n}, max={days[-1]})"
 
-    if not all(0 < v < _MAX_YIELD_PCT for v in usd.values()):
-        bad = [(d, v) for d, v in usd.items() if not (0 < v < _MAX_YIELD_PCT)]
-        return False, f"USD yields out of range (0, {_MAX_YIELD_PCT}): {bad[:5]}"
+    # Latest snapshot must be strictly positive (pricing uses it); historical
+    # snapshots may be genuinely negative in low-rate periods, but a value below
+    # the historical floor signals a residual numerical blowup, not real data.
+    lo = 0.0 if strict else _MIN_YIELD_PCT_HIST
+    if not all(lo < v < _MAX_YIELD_PCT for v in usd.values()):
+        bad = [(d, v) for d, v in usd.items() if not (lo < v < _MAX_YIELD_PCT)]
+        return False, f"USD yields out of range ({lo}, {_MAX_YIELD_PCT}): {bad[:5]}"
 
     # Derived USD yields must be materially lower than PYG at equivalent tenors
     # (compare beyond the very short end, where F≈S makes USD≈PYG by construction).
@@ -179,7 +241,7 @@ def derive(
             progress(f"[{i}/{len(targets)}] {sd} FAILED — no aligned FX")
             continue
 
-        usd = derive_curve(pyg, _fx_snapshot(conn, fx_date))
+        usd = derive_curve_smoothed(pyg, _fx_snapshot(conn, fx_date))
         ok, reason = validate(usd, pyg, strict=strict)
         if not ok:
             summary["validation_error"].append(sd)
@@ -191,7 +253,12 @@ def derive(
         rows = [(sd, day, yld) for day, yld in sorted(usd.items())]
         inserted = write_snapshot(conn, TABLE, COLUMNS, rows)
         summary["written"].append(sd)
-        note = None if fx_date == sd else f"FX aligned from {fx_date}"
+        parts = ["basis-smoothed (short-end bootstrap)"]
+        if fx_date != sd:
+            parts.append(f"FX aligned from {fx_date}")
+        if min(usd.values()) < 0:
+            parts.append(f"min {min(usd.values()):.2f}% (negative local-USD, low-rate period)")
+        note = "; ".join(parts)
         log_metadata(conn, as_of_date=sd, curve_type=CURVE_TYPE, source_url=None,
                      row_count=len(usd), status="SUCCESS", notes=note)
         progress(f"[{i}/{len(targets)}] {sd} SUCCESS — {inserted} rows"

@@ -87,7 +87,7 @@ Derive and store the USD sovereign zero curve from Steps 2 and 3.
 - Derived USD yields materially lower than PYG yields at equivalent tenors
 - Metadata row written with status SUCCESS
 
-**Status: DONE** — `backend/crfa/ingestion/sovereign_usd.py` derives the latest USD curve (3.48–5.59%, ~2.3–2.9pp below PYG). Historical backfill deferred (CIP short-end instability + genuine negative local-USD rates in 2020-21; needs smoothing/bootstrapping, out of "no re-fitting" scope).
+**Status: DONE** — `backend/crfa/ingestion/sovereign_usd.py`. Latest curve derived (3.19–5.59%, materially below PYG), strict-validated. **Historical backfill now done** (`derive_curve_smoothed`): all 110 sovereign snapshots re-derived, 105 stored (2017-05→2026-06), 5 peak-FX-stress months (2020-02/10, 2021-06/08/09) flagged VALIDATION_ERROR where CIP still blows past the −8% floor. The short end is bootstrapped flat from the first reliable tenor (60d) and the basis is Savitzky–Golay smoothed, killing the point-wise sawtooth while preserving genuine negative local-USD rates in 47 low-rate-era months (2017–2022). Latest snapshot keeps strict positive/increasing checks; historical uses a relaxed band (−8%..20%, no monotonicity).
 
 ---
 

@@ -37,8 +37,9 @@ All data sources are published by the Banco Central del Paraguay (BCP) or its Su
 r_USD(τ) = [(1 + r_PYG(τ))^τ / (F(τ) / S)]^(1/τ) - 1
 ```
 Where `r_PYG(τ)` is the PYG zero rate at tenor τ in years (as decimal), `F(τ)` is the forward PYG/USD rate at tenor τ, and `S` is the spot rate (Cotización at day 1).
-**Coverage:** Limited to 3 years by the FX forward curve. Beyond 3 years, fall back to the USD AA corporate curve as a sovereign proxy and flag this to the trader explicitly in the explanation output.
-**Frequency:** Derived monthly after PYG zero curve and FX forward curve are ingested.
+**Short-end smoothing (confirmed 2026-07):** Raw point-wise inversion is stable only on the cleanest (latest) snapshot; historically the `^(1/τ)` annualization amplifies FX-quote rounding into a short-end *sawtooth*. Production derivation (`derive_curve_smoothed`) instead works on the **basis** `p(τ)=r_PYG(τ)−r_USD(τ)` — smooth well beyond the noisy short end — bootstraps it flat below 60 days, and applies a light Savitzky–Golay smooth, then `r_USD = r_PYG − p`. This removes the jitter without distorting the level, including the genuinely **negative** local-USD rates of low-rate periods (2017–2022).
+**Coverage:** Limited to 3 years by the FX forward curve. Beyond 3 years, fall back to the USD AA corporate curve as a sovereign proxy and flag this to the trader explicitly in the explanation output. **History:** 105 monthly snapshots (2017-05→2026-06); 5 peak-FX-stress months (2020-02/10, 2021-06/08/09) are flagged and not stored (CIP still exceeds the −8% sanity floor there).
+**Frequency:** Derived monthly after PYG zero curve and FX forward curve are ingested; the full history is (re)built on first run.
 
 ---
 

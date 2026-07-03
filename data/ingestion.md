@@ -71,17 +71,21 @@ Relaxed checks (historical, sovereign-aligned backfill):
 - A few early-2017 snapshots use a different sparse tenor grid and are skipped (logged) — they only affect explorer-era USD derivation, not pricing.
 
 ### USD sovereign zero curve
-Derived from the **latest** PYG zero + FX forward snapshots (Phase 1 scope):
+Strict checks (**latest** snapshot — what pricing uses):
 - Exactly 1,095 tenor points present
 - All yields positive and below 20%
 - Yields broadly increasing across tenors
 - Derived USD yields materially lower than PYG yields at equivalent tenors
 
-Historical backfill is **deferred**: point-wise CIP is numerically unstable at
-the ultra-short end (annualizing a few-day forward premium) and legitimately
-produces negative local-USD rates in low-rate periods (2020-21). A robust
-historical USD curve would need short-end smoothing/bootstrapping (out of scope
-per "CIP, no re-fitting").
+Relaxed checks (**historical backfill**, now built via `derive_curve_smoothed`):
+- Tenor points contiguous from day 1; yields within a **−8%..20%** band (low-rate
+  periods 2017-22 genuinely produce negative local-USD rates); still materially
+  below PYG on average. Row count and monotonicity not enforced.
+- Point-wise CIP is unstable at the ultra-short end (the `^(1/τ)` annualization
+  amplifies FX-quote rounding into a sawtooth), so the derivation smooths the
+  **basis** and bootstraps the short end flat from 60 days (see data/sources.md).
+- The handful of peak-FX-stress months where CIP still exceeds the −8% floor are
+  logged VALIDATION_ERROR and left unstored (no bad data written).
 
 ### Corporate NSS curves (PYG and USD)
 - Exactly 39 tenor points per rating per currency
