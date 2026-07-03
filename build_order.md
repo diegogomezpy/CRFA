@@ -155,6 +155,8 @@ Wire Steps 2-6 into a single pipeline triggerable via the API.
 - Any failed step logs to `curve_metadata` with status FAILED and does not overwrite prior good data
 - `/api/ingest/trigger` endpoint triggers the pipeline and returns correct response schema
 
+**Status: DONE** — `backend/crfa/ingestion/pipeline.py` (`run_ingestion`) + `backend/crfa/api/{app,ingest}.py` (`POST /api/ingest/trigger`). Runs Steps 2-6 in dependency order (PYG→FX→USD derivation→corporate→CDA); one `corporate` step serves both currencies. `rows_ingested` is the measured DB row delta, so idempotent re-runs honestly report SKIPPED/0. Failure isolation: a scraper that fails/raises is logged FAILED to `curve_metadata`, reported FAILED, and never aborts later steps or overwrites good data (overall status SUCCESS/PARTIAL/FAILED). Verified live against the populated DB: everything already present SKIPPED, one new FX snapshot (2026-07-02, 1095 rows) written, zero duplicates. 16 orchestration/endpoint tests (73 total).
+
 ---
 
 ## Step 8 — Pricing Engine: Cash Flow Generator

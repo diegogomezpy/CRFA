@@ -18,6 +18,34 @@ On first run, pull the full historical history available on the BCP website for 
 8. Run validation checks
 9. If any validation check fails, retain the prior month's snapshot as the active curve and surface the error in the UI admin panel. Do not overwrite good data with bad.
 
+## Pipeline Orchestration (Step 7)
+
+The steps above are wired together by `crfa/ingestion/pipeline.py`:
+
+- **`run_ingestion(conn, sources=None, *, headless=True, full_history=False)`** runs
+  the scrapers in the fixed dependency order below and returns a per-source report
+  (`{"status", "sources", "results"}`, matching the `/api/ingest/trigger` schema).
+  - `sources=None` runs the full pipeline; a subset re-runs only those scrapers
+    (still in canonical order). The USD derivation reads whatever PYG/FX data is
+    already in the DB.
+  - `full_history=True` triggers first-run historical backfill for the sources
+    that support it; the default monthly run is latest-only.
+  - The corporate scraper captures **both** PYG and USD curves in one browser
+    session, so a single `corporate` step satisfies both `corporate_pyg` and
+    `corporate_usd`.
+- **Canonical source order:** `sovereign_pyg_zero` → `fx_forward` →
+  `sovereign_usd_zero` → `corporate_pyg`/`corporate_usd` → `cda`.
+- **Failure isolation:** a scraper that fails validation or raises is logged to
+  `curve_metadata` with status `FAILED`/`VALIDATION_ERROR` and reported `FAILED`
+  for that source; it never aborts the remaining steps and never overwrites prior
+  good data. Overall status is `SUCCESS` (all ok), `PARTIAL` (some failed), or
+  `FAILED` (all failed).
+- **Idempotency** is inherited from the scrapers: snapshots with a SUCCESS
+  metadata row are skipped and all writes use `INSERT OR IGNORE`, so a re-run on a
+  populated DB creates no duplicates (reported `SKIPPED`, `rows_ingested: 0`).
+- **CLI:** `python scripts/run_ingestion.py [--sources ...] [--full-history] [--headed]`.
+- **HTTP:** `POST /api/ingest/trigger` (`crfa/api/ingest.py`) — internal admin only.
+
 ## Validation Checks
 
 ### Sovereign PYG zero curve
