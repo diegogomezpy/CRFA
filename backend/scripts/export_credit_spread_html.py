@@ -27,6 +27,7 @@ from crfa.viz.credit_spreads import (  # noqa: E402
     build_credit_spread_surface,
     build_credit_spreads,
 )
+from crfa.viz.plotting import darken, graded_colorscale, rib_trace, zrange  # noqa: E402
 
 _OUT = Path(__file__).resolve().parents[2] / "viz_html"
 _COLORS = {"AAA": "#f0b400", "AA": "#2d6cdf", "A": "#e0674f", "BBB": "#7b1fa2"}
@@ -58,24 +59,28 @@ def build_ladder(conn, currency: str) -> go.Figure | None:
 
 
 def build_surface(conn, currency: str) -> go.Figure | None:
+    series = [(rt, build_credit_spread_surface(conn, currency, rt))
+              for rt in RATING_ORDER]
+    series = [(rt, s) for rt, s in series if s["dates"]]
+    if not series:
+        return None
+    # Shared value range so colour intensity is comparable across the stack.
+    cmin, cmax = zrange([s["z"] for _, s in series])
+    span = (min(s["dates"][0] for _, s in series)[:7],
+            max(s["dates"][-1] for _, s in series)[:7])
+
     fig = go.Figure()
-    any_data = False
-    span = ("", "")
-    for rating in RATING_ORDER:
-        s = build_credit_spread_surface(conn, currency, rating)
-        if not s["dates"]:
-            continue
-        any_data = True
-        span = (s["dates"][0][:7], s["dates"][-1][:7])
+    for rating, s in series:
         color = _COLORS[rating]
         fig.add_trace(go.Surface(
             x=s["tenor_years"], y=s["time_years"], z=s["z"], name=rating,
-            colorscale=[[0, color], [1, color]], showscale=False,
-            opacity=0.72, showlegend=True, connectgaps=False,
+            colorscale=graded_colorscale(color), cmin=cmin, cmax=cmax,
+            showscale=False, opacity=0.85, showlegend=True, connectgaps=False,
             hovertemplate=f"{rating}<br>Tenor %{{x}}y<br>Year %{{y:.1f}}<br>"
                           f"Spread %{{z:.0f}} bps<extra></extra>"))
-    if not any_data:
-        return None
+        # Ribs at the real observation dates (broken across the >3y USD holes).
+        fig.add_trace(rib_trace(s["tenor_years"], s["time_years"], s["z"],
+                                name=f"{rating} observed", color=darken(color, 0.45)))
     fig.update_layout(
         title=f"{currency} credit spread surfaces — AAA/AA/A/BBB over sovereign "
               f"({span[0]}→{span[1]})",

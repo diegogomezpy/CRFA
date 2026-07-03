@@ -18,6 +18,7 @@ import plotly.graph_objects as go  # noqa: E402
 
 from crfa import config  # noqa: E402
 from crfa.db import get_connection  # noqa: E402
+from crfa.viz.plotting import darken, graded_colorscale, rib_trace, zrange  # noqa: E402
 
 _OUT = Path(__file__).resolve().parents[2] / "viz_html"
 _COLORS = {"AAA": "#f0b400", "AA": "#2d6cdf", "A": "#e0674f", "BBB": "#7b1fa2"}
@@ -43,7 +44,9 @@ def build_figure(conn, currency: str) -> go.Figure | None:
     didx = {d: i for i, d in enumerate(dates)}
     times = [_dec_year(d) for d in dates]
 
-    fig = go.Figure()
+    # Build each rating's z-matrix first (holes stay None), then a shared value
+    # range so colour intensity is comparable across the stacked surfaces.
+    zmats: list[tuple[str, list]] = []
     for rating in _RATINGS:
         z = [[None] * len(tenors) for _ in dates]
         present = False
@@ -51,16 +54,23 @@ def build_figure(conn, currency: str) -> go.Figure | None:
             if rt == rating:
                 z[didx[as_of]][tidx[tenor]] = rate
                 present = True
-        if not present:
-            continue
+        if present:
+            zmats.append((rating, z))
+    cmin, cmax = zrange([z for _, z in zmats])
+
+    fig = go.Figure()
+    for rating, z in zmats:
         color = _COLORS[rating]
         fig.add_trace(go.Surface(
             x=tenors, y=times, z=z, name=f"{rating}",
-            colorscale=[[0, color], [1, color]], showscale=False,
-            opacity=0.72, showlegend=True,
+            colorscale=graded_colorscale(color), cmin=cmin, cmax=cmax,
+            showscale=False, opacity=0.85, showlegend=True,
             hovertemplate=f"{rating}<br>Tenor %{{x}}y<br>Year %{{y:.1f}}<br>"
                           f"Yield %{{z:.2f}}%<extra></extra>",
         ))
+        # Ribs trace the real observed monthly curves (39-pt grid, holes broken).
+        fig.add_trace(rib_trace(tenors, times, z, name=f"{rating} observed",
+                                color=darken(color, 0.45)))
 
     fig.update_layout(
         title=f"{currency} corporate NSS credit surfaces — AAA/AA/A/BBB "
