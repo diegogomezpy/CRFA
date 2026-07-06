@@ -1,0 +1,243 @@
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api, ApiError, type PriceRequest, type PriceResponse } from "../api/client";
+
+const FREQUENCIES = ["annual", "semi_annual", "quarterly", "monthly", "bi_monthly", "bi_annual"];
+const DAY_COUNTS = ["Actual/365", "Actual/360", "30/360"];
+const RATINGS = ["AAA", "AA", "A", "BBB"];
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+interface FormState {
+  instrument_type: "bond" | "cda";
+  issuer_name: string;
+  currency: "PYG" | "USD";
+  rating: string;
+  issuer_type: "banco" | "financiera";
+  face_value: string;
+  coupon_rate_pct: string;
+  coupon_frequency: string;
+  day_count_convention: string;
+  business_day_convention: string;
+  issue_date: string;
+  maturity_date: string;
+  settlement_date: string;
+  clean_price: string;
+}
+
+const DEFAULTS: FormState = {
+  instrument_type: "bond",
+  issuer_name: "",
+  currency: "PYG",
+  rating: "AAA",
+  issuer_type: "banco",
+  face_value: "100",
+  coupon_rate_pct: "",
+  coupon_frequency: "quarterly",
+  day_count_convention: "Actual/365",
+  business_day_convention: "next",
+  issue_date: "",
+  maturity_date: "",
+  settlement_date: today(),
+  clean_price: "",
+};
+
+interface Props {
+  onResult: (r: PriceResponse) => void;
+  onError: (msg: string) => void;
+  onLoading: (loading: boolean) => void;
+}
+
+export default function InstrumentForm({ onResult, onError, onLoading }: Props) {
+  const { t, i18n } = useTranslation();
+  const [form, setForm] = useState<FormState>(DEFAULTS);
+  const [submitting, setSubmitting] = useState(false);
+  const isCda = form.instrument_type === "cda";
+
+  const set = (k: keyof FormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const errors = useMemo(() => validate(form), [form]);
+  const isValid = Object.keys(errors).length === 0;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isValid) return;
+    setSubmitting(true);
+    onLoading(true);
+    try {
+      const res = await api.price(toRequest(form));
+      onResult(res);
+      setForm({ ...DEFAULTS, settlement_date: today() }); // reset on submission
+    } catch (err) {
+      onError(err instanceof ApiError ? err.localized(i18n.language) : t("common.error"));
+    } finally {
+      setSubmitting(false);
+      onLoading(false);
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={submit} noValidate>
+      <h2>{t("form.title")}</h2>
+
+      <label>
+        {t("form.instrumentType")}
+        <select value={form.instrument_type}
+                onChange={(e) => set("instrument_type", e.target.value)}>
+          <option value="bond">{t("form.bond")}</option>
+          <option value="cda">{t("form.cda")}</option>
+        </select>
+      </label>
+
+      <label>
+        {t("form.issuerName")}
+        <input value={form.issuer_name} onChange={(e) => set("issuer_name", e.target.value)} />
+      </label>
+
+      <label>
+        {t("form.currency")}
+        <select value={form.currency} onChange={(e) => set("currency", e.target.value)}>
+          <option value="PYG">PYG</option>
+          <option value="USD">USD</option>
+        </select>
+      </label>
+
+      {!isCda && (
+        <label>
+          {t("form.rating")}
+          <select value={form.rating} onChange={(e) => set("rating", e.target.value)}>
+            {RATINGS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+      )}
+
+      {isCda && (
+        <label>
+          {t("form.issuerType")}
+          <select value={form.issuer_type} onChange={(e) => set("issuer_type", e.target.value)}>
+            <option value="banco">{t("form.banco")}</option>
+            <option value="financiera">{t("form.financiera")}</option>
+          </select>
+        </label>
+      )}
+
+      <Field label={t("form.faceValue")} error={errors.face_value && t(errors.face_value)}>
+        <input type="number" step="any" value={form.face_value}
+               onChange={(e) => set("face_value", e.target.value)} />
+      </Field>
+
+      <Field label={t("form.couponRate")} error={errors.coupon_rate_pct && t(errors.coupon_rate_pct)}>
+        <input type="number" step="any" value={form.coupon_rate_pct}
+               onChange={(e) => set("coupon_rate_pct", e.target.value)} />
+      </Field>
+
+      <label>
+        {t("form.couponFrequency")}
+        <select value={form.coupon_frequency} onChange={(e) => set("coupon_frequency", e.target.value)}>
+          {FREQUENCIES.map((f) => <option key={f} value={f}>{t(`form.freq.${f}`)}</option>)}
+        </select>
+      </label>
+
+      <label>
+        {t("form.dayCount")}
+        <select value={form.day_count_convention}
+                onChange={(e) => set("day_count_convention", e.target.value)}>
+          {DAY_COUNTS.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+      </label>
+
+      <label>
+        {t("form.businessDay")}
+        <select value={form.business_day_convention}
+                onChange={(e) => set("business_day_convention", e.target.value)}>
+          <option value="next">{t("form.bdc.next")}</option>
+          <option value="previous">{t("form.bdc.previous")}</option>
+        </select>
+      </label>
+
+      <label>
+        {t("form.issueDate")}
+        <input type="date" value={form.issue_date} onChange={(e) => set("issue_date", e.target.value)} />
+      </label>
+
+      <Field label={t("form.maturityDate")} error={errors.maturity_date && t(errors.maturity_date)}>
+        <input type="date" value={form.maturity_date}
+               onChange={(e) => set("maturity_date", e.target.value)} />
+      </Field>
+
+      <label>
+        {t("form.settlementDate")}
+        <input type="date" value={form.settlement_date}
+               onChange={(e) => set("settlement_date", e.target.value)} />
+      </label>
+
+      <Field label={t("form.cleanPrice")} error={errors.clean_price && t(errors.clean_price)}
+             hint={t("form.cleanPriceHint")}>
+        <input type="number" step="any" value={form.clean_price}
+               onChange={(e) => set("clean_price", e.target.value)} />
+      </Field>
+
+      <div className="form-actions">
+        <button type="submit" className="primary" disabled={!isValid || submitting}>
+          {submitting ? t("form.submitting") : t("form.submit")}
+        </button>
+        <button type="button" onClick={() => setForm({ ...DEFAULTS, settlement_date: today() })}>
+          {t("form.reset")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Field({ label, error, hint, children }: {
+  label: string; error?: string | false; hint?: string; children: React.ReactNode;
+}) {
+  return (
+    <label>
+      {label}
+      {children}
+      {hint && <small className="hint">{hint}</small>}
+      {error && <small className="field-error">{error}</small>}
+    </label>
+  );
+}
+
+function validate(f: FormState): Record<string, string> {
+  const e: Record<string, string> = {};
+  const face = Number(f.face_value);
+  const coupon = Number(f.coupon_rate_pct);
+
+  if (!f.face_value || !(face > 0)) e.face_value = "validation.facePositive";
+  if (f.coupon_rate_pct === "" || coupon < 0 || coupon > 50) e.coupon_rate_pct = "validation.couponRange";
+  if (!f.issue_date) e.issue_date = "validation.required";
+  if (!f.settlement_date) e.settlement_date = "validation.required";
+  if (!f.maturity_date) e.maturity_date = "validation.required";
+  else if (f.settlement_date && f.maturity_date <= f.settlement_date)
+    e.maturity_date = "validation.maturityAfterSettlement";
+  if (f.clean_price !== "") {
+    const p = Number(f.clean_price);
+    if (!(p >= 1 && p <= 200)) e.clean_price = "validation.priceRange";
+  }
+  return e;
+}
+
+function toRequest(f: FormState): PriceRequest {
+  const isCda = f.instrument_type === "cda";
+  return {
+    instrument_type: f.instrument_type,
+    issuer_name: f.issuer_name || null,
+    currency: f.currency,
+    rating: isCda ? null : (f.rating as PriceRequest["rating"]),
+    issuer_type: isCda ? f.issuer_type : null,
+    face_value: Number(f.face_value),
+    coupon_rate_pct: Number(f.coupon_rate_pct),
+    coupon_frequency: f.coupon_frequency,
+    day_count_convention: f.day_count_convention,
+    business_day_convention: f.business_day_convention,
+    issue_date: f.issue_date,
+    maturity_date: f.maturity_date,
+    settlement_date: f.settlement_date,
+    clean_price: f.clean_price === "" ? null : Number(f.clean_price),
+  };
+}

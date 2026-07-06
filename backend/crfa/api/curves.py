@@ -128,12 +128,17 @@ def curves_history(
 
 @router.get("/curves/metadata")
 def curves_metadata(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
-    # Latest ingestion record per curve_type.
+    # One row per curve_type: the freshest successfully ingested snapshot (this
+    # is a data-freshness view, not an audit log — backfills re-log old dates
+    # later, so "latest write" ≠ "latest data"). A curve type with no SUCCESS at
+    # all surfaces its most recent failure instead.
     rows = conn.execute(
-        "SELECT curve_type, as_of_date, ingestion_timestamp, status, notes "
-        "FROM curve_metadata m WHERE ingestion_timestamp = "
-        "(SELECT MAX(ingestion_timestamp) FROM curve_metadata WHERE curve_type = "
-        "m.curve_type) ORDER BY curve_type").fetchall()
+        "SELECT curve_type, as_of_date, ingestion_timestamp, status, notes FROM ("
+        "  SELECT curve_type, as_of_date, ingestion_timestamp, status, notes, "
+        "         ROW_NUMBER() OVER (PARTITION BY curve_type ORDER BY "
+        "         CASE WHEN status = 'SUCCESS' THEN 0 ELSE 1 END, "
+        "         as_of_date DESC, ingestion_timestamp DESC, id DESC) AS rn "
+        "  FROM curve_metadata) WHERE rn = 1 ORDER BY curve_type").fetchall()
     return {"curves": [
         {"curve_type": r[0], "as_of_date": r[1], "ingestion_timestamp": r[2],
          "status": r[3], "notes": r[4]} for r in rows]}

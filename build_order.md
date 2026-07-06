@@ -314,6 +314,8 @@ Set up the React project and implement the language toggle before building any s
 - Language selection persists in localStorage across sessions
 - No hardcoded strings anywhere in the component tree
 
+**Status: DONE** — react-i18next + i18next-browser-languagedetector on the existing Vite/React 19 scaffold. `src/locales/{en,es}.json` hold every UI string (incl. the 3D surfaces view); EN default, ES falls back to EN; selection persisted as `crfa_lang` in localStorage. Verified live: toggle switches nav/form/output/explanation/chart legend/freshness simultaneously.
+
 ---
 
 ## Step 15 — Frontend: Global Header and Navigation
@@ -329,6 +331,8 @@ Set up the React project and implement the language toggle before building any s
 - Data freshness indicator shows correct as-of dates from API
 - Staleness warning badge appears when any curve is older than 45 days
 - Navigation switches between views without page reload
+
+**Status: DONE** — `src/components/{Header,FreshnessIndicator}.tsx` + react-router (Pricing | Curve Explorer | 3D Surfaces; /admin unlinked). Freshness wired to `/api/curves/metadata`; staleness badge live (currently 3 curves >45d: corporate ×2 + CDA). Fixed a real backend bug this exposed: the metadata endpoint matched dozens of same-second backfill rows and picked "latest write" over "latest data" — now one row per curve type, freshest SUCCESS snapshot (ROW_NUMBER window).
 
 ---
 
@@ -347,6 +351,8 @@ Set up the React project and implement the language toggle before building any s
 - Submit button disabled until form is valid
 - Form resets correctly after submission
 - All field labels and error messages available in both languages
+
+**Status: DONE** — `src/components/InstrumentForm.tsx`. All 14 spec fields with defaults (Quarterly, Actual/365, Next, settlement=today); rating hidden for CDAs, issuer type CDA-only; client-side rules (maturity>settlement, coupon 0–50%, face>0, clean price 1–200) with bilingual messages; submit disabled until valid; resets after submission. Verified live in the preview.
 
 ---
 
@@ -368,6 +374,8 @@ Set up the React project and implement the language toggle before building any s
 - Panel appears only after successful submission
 - Error states render correctly for all error types
 
+**Status: DONE** — `src/components/OutputPanel.tsx` wired to `POST /api/price`. YTM with EAY/Nominal toggle, G/Z/credit spreads (Z shows N/A + tooltip without a market price), method + color-coded confidence badge, curve as-of date, data-sources list, collapsible explanation in the active language; bilingual API errors render in an alert card. Verified live (PYG BBB @96 → 16.26% EAY quarterly, Z 987/credit 671).
+
 ---
 
 ## Step 18 — Frontend: Yield Curve Chart
@@ -388,6 +396,8 @@ Set up the React project and implement the language toggle before building any s
 - Chart axis labels toggle correctly with language toggle
 - Curve Explorer view works independently of the pricing form
 
+**Status: DONE** — `src/components/CurveChart.tsx` (Recharts LineChart: sovereign + corporate/CDA series, ReferenceDot at maturity×YTM, hover tooltip, i18n axis labels/legend) + `src/views/CurveExplorerView.tsx` (currency/type/rating/institution + date range → `/api/curves/history`, month dropdown as the snapshot selector, daily sovereign curves thinned for rendering). Verified live: PYG corporate A 2024→2026 loads 29 snapshots. The 3D surfaces view from the earlier sidetrack is preserved at /surfaces (payloads regenerated post-USD-smoothing).
+
 ---
 
 ## Step 19 — Frontend: Admin Panel
@@ -403,6 +413,8 @@ Set up the React project and implement the language toggle before building any s
 - Ingestion status displays correctly for all curve types
 - Manual trigger buttons call `/api/ingest/trigger` with correct source parameter
 - Validation errors displayed clearly when present
+
+**Status: DONE** — `src/views/AdminView.tsx` at /admin (unlinked from trader nav). Metadata table for all 7 curve types, full-pipeline + per-source trigger buttons, last-run results (status + rows per source) refreshing the table. Verified live: sovereign_usd_zero trigger ran the real pipeline and reported SKIPPED · 0 rows (idempotent).
 
 ---
 

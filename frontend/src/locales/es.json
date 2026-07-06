@@ -1,0 +1,136 @@
+{
+  "app": {
+    "name": "Cotizador Automatizado de Renta Fija",
+    "shortName": "CRFA"
+  },
+  "nav": {
+    "pricing": "Cotización",
+    "explorer": "Explorador de Curvas",
+    "surfaces": "Superficies 3D",
+    "admin": "Administración"
+  },
+  "surfaces": {
+    "sovereignPyg": "Soberana PYG",
+    "fxForward": "Forward PYG/USD",
+    "usdSovereign": "Soberana USD (CIP)",
+    "hint": "La superficie coloreada se interpola entre cortes mensuales; las líneas oscuras marcan fechas de observación reales. Arrastre para rotar, desplace para acercar."
+  },
+  "lang": {
+    "en": "EN",
+    "es": "ES",
+    "toggle": "Idioma"
+  },
+  "freshness": {
+    "label": "Curvas al",
+    "stale": "Datos desactualizados",
+    "staleTitle": "{{count}} curva(s) con más de 45 días",
+    "loading": "Cargando estado de curvas…",
+    "error": "Estado de curvas no disponible"
+  },
+  "form": {
+    "title": "Instrumento",
+    "instrumentType": "Tipo de instrumento",
+    "bond": "Bono",
+    "cda": "CDA",
+    "issuerName": "Nombre del emisor",
+    "currency": "Moneda",
+    "rating": "Calificación crediticia",
+    "issuerType": "Tipo de emisor",
+    "banco": "Banco",
+    "financiera": "Financiera",
+    "faceValue": "Valor nominal",
+    "couponRate": "Tasa de cupón (%)",
+    "couponFrequency": "Frecuencia de cupón",
+    "dayCount": "Convención de conteo de días",
+    "businessDay": "Convención de día hábil",
+    "issueDate": "Fecha de emisión",
+    "maturityDate": "Fecha de vencimiento",
+    "settlementDate": "Fecha de liquidación",
+    "cleanPrice": "Precio limpio (opcional)",
+    "cleanPriceHint": "Dejar en blanco para la TIR de valor razonable implícita en la curva",
+    "submit": "Obtener Cotización",
+    "submitting": "Cotizando…",
+    "reset": "Limpiar",
+    "freq": {
+      "annual": "Anual",
+      "semi_annual": "Semestral",
+      "quarterly": "Trimestral",
+      "monthly": "Mensual",
+      "bi_monthly": "Bimensual",
+      "bi_annual": "Bienal"
+    },
+    "bdc": { "next": "Siguiente", "previous": "Anterior" }
+  },
+  "validation": {
+    "required": "Este campo es obligatorio",
+    "maturityAfterSettlement": "La fecha de vencimiento debe ser posterior a la de liquidación",
+    "couponRange": "La tasa de cupón debe estar entre 0% y 50%",
+    "facePositive": "El valor nominal debe ser positivo",
+    "priceRange": "El precio limpio debe estar entre 1 y 200"
+  },
+  "output": {
+    "title": "Resultado de Rendimiento",
+    "fairValueYtm": "TIR de valor razonable",
+    "ytm": "TIR",
+    "eay": "TEA",
+    "nominal": "Nominal",
+    "gSpread": "G-Spread",
+    "zSpread": "Z-Spread",
+    "creditSpread": "Spread de Crédito",
+    "pricingMethod": "Método de cotización",
+    "confidence": "Confianza",
+    "asOf": "Fecha de las curvas",
+    "dataSources": "Fuentes de datos",
+    "na": "N/D",
+    "bps": "pb",
+    "method": { "FULL_MODEL": "Modelo Completo", "CDA": "Curva de CDA" },
+    "zSpreadTooltip": "El Z-spread requiere un precio de mercado.",
+    "explanation": "Explicación",
+    "explanationHide": "Ocultar",
+    "explanationShow": "Mostrar",
+    "empty": "Ingrese un instrumento y seleccione Obtener Cotización para ver el resultado."
+  },
+  "chart": {
+    "title": "Curva de Rendimiento",
+    "tenor": "Plazo (años)",
+    "rate": "Tasa (%)",
+    "sovereign": "Soberana",
+    "corporate": "Corporativa",
+    "cdaCurve": "Curva de CDA",
+    "bondPosition": "TIR del instrumento",
+    "snapshot": "Fecha",
+    "noData": "No hay datos de curva para mostrar."
+  },
+  "explorer": {
+    "title": "Explorador de Curvas",
+    "currency": "Moneda",
+    "curveType": "Tipo de curva",
+    "rating": "Calificación",
+    "institution": "Institución",
+    "fromDate": "Desde",
+    "toDate": "Hasta",
+    "type": { "sovereign": "Soberana", "corporate": "Corporativa", "cda": "CDA" },
+    "load": "Cargar",
+    "loading": "Cargando…",
+    "empty": "Seleccione parámetros y Cargar para explorar los históricos."
+  },
+  "admin": {
+    "title": "Administración de Ingesta",
+    "subtitle": "Estado de ingesta de curvas y ejecución manual.",
+    "curveType": "Tipo de curva",
+    "asOf": "Fecha de datos",
+    "ingested": "Última ingesta",
+    "status": "Estado",
+    "notes": "Notas",
+    "trigger": "Ejecutar ingesta",
+    "triggerAll": "Ejecutar pipeline completo",
+    "running": "Ejecutando…",
+    "runResult": "Última ejecución",
+    "rows": "filas"
+  },
+  "common": {
+    "loading": "Cargando…",
+    "error": "Algo salió mal.",
+    "retry": "Reintentar"
+  }
+}

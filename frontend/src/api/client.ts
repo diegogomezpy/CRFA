@@ -1,0 +1,113 @@
+// Typed client for the CRFA API. Calls are proxied to the FastAPI backend
+// (see vite.config.ts). Errors carry the backend's bilingual {error_en, error_es}.
+
+export type Currency = "PYG" | "USD";
+export type InstrumentType = "bond" | "cda";
+export type Rating = "AAA" | "AA" | "A" | "BBB";
+export type IssuerType = "banco" | "financiera";
+export type CurveType = "sovereign" | "corporate" | "cda";
+
+export interface PriceRequest {
+  instrument_type: InstrumentType;
+  issuer_name?: string | null;
+  currency: Currency;
+  rating?: Rating | null;
+  issuer_type?: IssuerType | null;
+  face_value: number;
+  coupon_rate_pct: number;
+  coupon_frequency: string;
+  day_count_convention: string;
+  business_day_convention: string;
+  issue_date: string;
+  maturity_date: string;
+  settlement_date: string;
+  clean_price?: number | null;
+}
+
+export interface CurveRef {
+  name: string;
+  as_of_date: string;
+}
+export interface ChartPoint {
+  tenor_years: number;
+  rate_pct: number;
+}
+export interface PriceResponse {
+  ytm_eay_pct: number;
+  ytm_nominal_pct: number;
+  g_spread_bps: number | null;
+  z_spread_bps: number | null;
+  credit_spread_bps: number | null;
+  pricing_method: string;
+  confidence: string;
+  curves_used: CurveRef[];
+  explanation_en: string;
+  explanation_es: string;
+  chart_data: {
+    sovereign: ChartPoint[];
+    corporate: ChartPoint[];
+    bond_position: { tenor_years: number; ytm_pct: number };
+  };
+}
+
+export interface CurveMetadataRow {
+  curve_type: string;
+  as_of_date: string;
+  ingestion_timestamp: string;
+  status: string;
+  notes: string | null;
+}
+
+export interface CurveSnapshot {
+  as_of_date: string;
+  data: ChartPoint[];
+}
+
+export class ApiError extends Error {
+  error_en: string;
+  error_es: string;
+  status: number;
+  constructor(status: number, error_en: string, error_es: string) {
+    super(error_en);
+    this.status = status;
+    this.error_en = error_en;
+    this.error_es = error_es;
+  }
+  localized(lang: string): string {
+    return lang.startsWith("es") ? this.error_es : this.error_en;
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const en = body?.error_en ?? `Request failed (${res.status}).`;
+    const es = body?.error_es ?? `La solicitud falló (${res.status}).`;
+    throw new ApiError(res.status, en, es);
+  }
+  return body as T;
+}
+
+export const api = {
+  price: (req: PriceRequest) =>
+    request<PriceResponse>("/api/price", { method: "POST", body: JSON.stringify(req) }),
+
+  metadata: () =>
+    request<{ curves: CurveMetadataRow[] }>("/api/curves/metadata"),
+
+  latest: (params: Record<string, string>) =>
+    request<{ as_of_date: string; data: ChartPoint[] }>(
+      "/api/curves/latest?" + new URLSearchParams(params).toString()),
+
+  history: (params: Record<string, string>) =>
+    request<{ snapshots: CurveSnapshot[] }>(
+      "/api/curves/history?" + new URLSearchParams(params).toString()),
+
+  ingest: (sources?: string[]) =>
+    request<{ status: string; results: { source: string; status: string; rows_ingested: number }[] }>(
+      "/api/ingest/trigger", { method: "POST", body: JSON.stringify({ sources: sources ?? null }) }),
+};

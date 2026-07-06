@@ -1,0 +1,136 @@
+{
+  "app": {
+    "name": "Cotizador Automatizado de Renta Fija",
+    "shortName": "CRFA"
+  },
+  "nav": {
+    "pricing": "Pricing",
+    "explorer": "Curve Explorer",
+    "surfaces": "3D Surfaces",
+    "admin": "Admin"
+  },
+  "surfaces": {
+    "sovereignPyg": "PYG Sovereign",
+    "fxForward": "PYG/USD FX Forward",
+    "usdSovereign": "USD Sovereign (CIP)",
+    "hint": "The colored surface is interpolated between monthly snapshots; the dark ribs mark actual observation dates. Drag to rotate, scroll to zoom."
+  },
+  "lang": {
+    "en": "EN",
+    "es": "ES",
+    "toggle": "Language"
+  },
+  "freshness": {
+    "label": "Curves as of",
+    "stale": "Stale data",
+    "staleTitle": "{{count}} curve(s) older than 45 days",
+    "loading": "Loading curve status…",
+    "error": "Curve status unavailable"
+  },
+  "form": {
+    "title": "Instrument",
+    "instrumentType": "Instrument type",
+    "bond": "Bond",
+    "cda": "CDA",
+    "issuerName": "Issuer name",
+    "currency": "Currency",
+    "rating": "Credit rating",
+    "issuerType": "Issuer type",
+    "banco": "Banco",
+    "financiera": "Financiera",
+    "faceValue": "Face value",
+    "couponRate": "Coupon rate (%)",
+    "couponFrequency": "Coupon frequency",
+    "dayCount": "Day count convention",
+    "businessDay": "Business day convention",
+    "issueDate": "Issue date",
+    "maturityDate": "Maturity date",
+    "settlementDate": "Settlement date",
+    "cleanPrice": "Clean price (optional)",
+    "cleanPriceHint": "Leave blank for curve-implied fair value YTM",
+    "submit": "Get Quote",
+    "submitting": "Pricing…",
+    "reset": "Reset",
+    "freq": {
+      "annual": "Annual",
+      "semi_annual": "Semi-annual",
+      "quarterly": "Quarterly",
+      "monthly": "Monthly",
+      "bi_monthly": "Bi-monthly",
+      "bi_annual": "Bi-annual"
+    },
+    "bdc": { "next": "Next", "previous": "Previous" }
+  },
+  "validation": {
+    "required": "This field is required",
+    "maturityAfterSettlement": "Maturity date must be after the settlement date",
+    "couponRange": "Coupon rate must be between 0% and 50%",
+    "facePositive": "Face value must be positive",
+    "priceRange": "Clean price must be between 1 and 200"
+  },
+  "output": {
+    "title": "Yield Output",
+    "fairValueYtm": "Fair value YTM",
+    "ytm": "YTM",
+    "eay": "EAY",
+    "nominal": "Nominal",
+    "gSpread": "G-Spread",
+    "zSpread": "Z-Spread",
+    "creditSpread": "Credit Spread",
+    "pricingMethod": "Pricing method",
+    "confidence": "Confidence",
+    "asOf": "Curve as-of date",
+    "dataSources": "Data sources",
+    "na": "N/A",
+    "bps": "bps",
+    "method": { "FULL_MODEL": "Full Model", "CDA": "CDA Curve" },
+    "zSpreadTooltip": "Z-spread requires a market price input.",
+    "explanation": "Explanation",
+    "explanationHide": "Hide",
+    "explanationShow": "Show",
+    "empty": "Enter an instrument and select Get Quote to see the yield output."
+  },
+  "chart": {
+    "title": "Yield Curve",
+    "tenor": "Tenor (years)",
+    "rate": "Rate (%)",
+    "sovereign": "Sovereign",
+    "corporate": "Corporate",
+    "cdaCurve": "CDA curve",
+    "bondPosition": "Instrument YTM",
+    "snapshot": "Snapshot",
+    "noData": "No curve data to display."
+  },
+  "explorer": {
+    "title": "Curve Explorer",
+    "currency": "Currency",
+    "curveType": "Curve type",
+    "rating": "Rating",
+    "institution": "Institution",
+    "fromDate": "From",
+    "toDate": "To",
+    "type": { "sovereign": "Sovereign", "corporate": "Corporate", "cda": "CDA" },
+    "load": "Load",
+    "loading": "Loading…",
+    "empty": "Select parameters and Load to explore historical snapshots."
+  },
+  "admin": {
+    "title": "Ingestion Admin",
+    "subtitle": "Curve ingestion status and manual triggers.",
+    "curveType": "Curve type",
+    "asOf": "As-of date",
+    "ingested": "Last ingested",
+    "status": "Status",
+    "notes": "Notes",
+    "trigger": "Run ingestion",
+    "triggerAll": "Run full pipeline",
+    "running": "Running…",
+    "runResult": "Last run",
+    "rows": "rows"
+  },
+  "common": {
+    "loading": "Loading…",
+    "error": "Something went wrong.",
+    "retry": "Retry"
+  }
+}
