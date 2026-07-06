@@ -268,6 +268,8 @@ Build and test the bilingual explanation text template engine.
 - USD proxy caveat appears for bonds with maturity beyond 3 years
 - No untranslated strings in either language output
 
+**Status: DONE** — `backend/crfa/pricing/explain.py`. Deterministic EN/ES template engine (no LLM). Two tiers: `FULL_MODEL` (bond: names the sovereign + corporate curves with as-of dates, states fair-value or market-price YTM in EAY+nominal, credit/G-spread, and — with a price — the Z-spread and translated cheap/rich/fair assessment) and `CDA` (deposit-rate curve, spreads N/A). Caveats: staleness (any curve >45d old, with age + date) and USD proxy (>3y). Returns `explanation_en/es`, `curves_used`, `caveats`, `pricing_method`, `confidence`. Bilingual curve names, `EAY↔TEA`, `bps↔pb`, `DD/MM/YYYY`; a cross-language leak guard test confirms no untranslated fragments. 7 tests (156 total); real-DB prose reads cleanly in both languages.
+
 ---
 
 ## Step 13 — API

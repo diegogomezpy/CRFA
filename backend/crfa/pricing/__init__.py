@@ -29,6 +29,7 @@ from crfa.pricing.discount import (
     continuous_to_eay,
 )
 from crfa.pricing.errors import PricingError
+from crfa.pricing.explain import ExplanationResult, build_explanation
 from crfa.pricing.spreads import (
     SpreadResult,
     bond_spreads,
@@ -60,6 +61,7 @@ __all__ = [
     "cda_discount_curve", "continuous_to_eay",
     "SpreadResult", "bond_spreads", "credit_spread_bps", "fair_ytm",
     "g_spread_bps", "price_on_curve", "richness", "z_spread_bps",
+    "ExplanationResult", "build_explanation",
     "YtmError", "YtmResult", "bond_ytm", "cda_ytm", "eay_to_nominal",
     "nominal_to_eay", "present_value", "solve_ytm",
 ]
