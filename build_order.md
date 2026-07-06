@@ -225,6 +225,8 @@ Build and test the discount curve constructor.
 - Sub-BBB (BB/B) and unrated instruments rejected with the insufficient-data error
 - Unit tests pass for PYG bond, USD bond, and CDA curve construction
 
+**Status: DONE** — `backend/crfa/pricing/discount.py`. Curves in EAY on Actual/365 (`DF=(1+z)^-t`), consistent with the YTM solver. **Compounding reconciled:** corporate NSS zeros are continuously compounded (verified from the source `Factor de descuento`: `DF=exp(-z·t)`), converted to EAY via `exp(z)-1` (lossless — reproduces market DFs exactly, avoids the ~10-15bps annual-discounting error); sovereign/CDA treated as effective annual (documented assumption). Bond curve = sovereign base + credit-spread layer (blending gives a proper sub-0.5y short end the corporate NSS grid lacks); USD base = USD sovereign ≤3y then USD **AA** corporate proxy beyond, with a per-tenor bilingual flag. CDA curve = deposit-rate curve directly, by institution type. Linear interp + flat extrapolation both ends. Sub-BBB/unrated → `CurveError(unsupported_rating)`. Shared `PricingError` base (`errors.py`), `YtmError` now subclasses it. 12 tests (139 total); real-DB spot-check economically sound (PYG BBB 12.6→15.2% EAY, USD A proxy>3y, CDA banco 6.5→9.8%).
+
 ---
 
 ## Step 11 — Pricing Engine: Spread Calculations

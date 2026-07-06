@@ -32,6 +32,7 @@ from crfa.pricing.cashflows import (
     dirty_price,
 )
 from crfa.pricing.daycount import PERIODS_PER_YEAR
+from crfa.pricing.errors import PricingError
 
 DISCOUNT_BASIS_DAYS = 365.0     # Actual/365 compounding base (decisions.md)
 _Y_LOW = -0.9999                # ~ -100% yield (PV -> +inf)
@@ -39,14 +40,11 @@ _Y_HIGH = 100.0                 # 10,000% yield (PV -> 0)
 _XTOL = 1e-12                   # << 0.01 bps (1e-6) tolerance target
 
 
-class YtmError(Exception):
-    """Bilingual pricing error mapped to the API's error_en/error_es contract."""
+class YtmError(PricingError):
+    """YTM-solver failure (invalid price, no cash flows, or no convergence)."""
 
     def __init__(self, error_en: str, error_es: str, code: str = "ytm_no_convergence"):
-        super().__init__(error_en)
-        self.error_en = error_en
-        self.error_es = error_es
-        self.code = code
+        super().__init__(error_en, error_es, code)
 
 
 @dataclass(frozen=True)

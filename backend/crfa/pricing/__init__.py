@@ -20,6 +20,15 @@ from crfa.pricing.daycount import (
     PERIODS_PER_YEAR,
     year_fraction,
 )
+from crfa.pricing.discount import (
+    Curve,
+    CurveError,
+    DiscountCurve,
+    bond_discount_curve,
+    cda_discount_curve,
+    continuous_to_eay,
+)
+from crfa.pricing.errors import PricingError
 from crfa.pricing.ytm import (
     YtmError,
     YtmResult,
@@ -36,6 +45,9 @@ __all__ = [
     "CashFlow", "accrual_periods", "accrued_interest", "add_months",
     "bond_cashflows", "cda_cashflows", "dirty_price",
     "MONTHS_PER_PERIOD", "PERIODS_PER_YEAR", "year_fraction",
+    "PricingError",
+    "Curve", "CurveError", "DiscountCurve", "bond_discount_curve",
+    "cda_discount_curve", "continuous_to_eay",
     "YtmError", "YtmResult", "bond_ytm", "cda_ytm", "eay_to_nominal",
     "nominal_to_eay", "present_value", "solve_ytm",
 ]

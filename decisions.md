@@ -74,6 +74,9 @@
 **All rates stored as nominal annual percentage (%) in the database.**
 *Equalizes storage units across all sources. Pricing engine always divides by 100 on read. Conversions applied at ingestion time.*
 
+**Compounding conventions (confirmed 2026-07, Step 10): corporate NSS zeros are continuously compounded; sovereign and CDA rates are effective annual.**
+*Verified empirically from the corporate source's `Factor de descuento` column — `DF = exp(−z·τ)` matches exactly, so discounting the corporate zeros as annual `(1+z)^−τ` would introduce ~10-15 bps of error (flagged in the NSS methodology paper). The discount curve constructor converts corporate zeros to EAY via `exp(z)−1` (lossless: reproduces the market discount factors exactly). The sovereign/CDA effective-annual reading is inferred from the published sovereign 1y matching the IRM auction effective rate; it is the working assumption and, if BCP confirms otherwise, changes only one conversion in `discount.py`. All curves are carried internally as EAY on Actual/365, consistent with the YTM solver.*
+
 **Historical curve snapshots retained — records never overwritten.**
 *Enables the historical curve explorer in the UI. New monthly snapshots always appended.*
 
