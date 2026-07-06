@@ -180,6 +180,8 @@ Build and test the cash flow generator for bonds and CDAs.
 - CDA cash flows include periodic interest payments and bullet principal at maturity
 - Unit tests pass for at least 3 bond examples and 2 CDA examples covering different frequencies and conventions
 
+**Status: DONE** — `backend/crfa/pricing/{calendar,daycount,cashflows}.py`. Calendar: Paraguay statutory feriados + Easter-derived Semana Santa (Ley 5723/2016), next/previous business-day adjustment (year-specific traslados/decrees noted as out of scope). Day counts: Actual/365, Actual/360, 30/360 (US). Cash flows: backward coupon schedule anchored to maturity's day-of-month with month-end clamping + day-count-prorated stub first period; fixed periodic coupons; accrued interest per convention; clean→dirty; bullet bond + CDA (periodic interest + bullet principal, short CDA collapses to one payment). Bullet only, structured for amortizing extension (per-period notional, principal as its own CashFlow). 25 tests (111 total). `bi_monthly`=every 2 months, `bi_annual`=biennial.
+
 ---
 
 ## Step 9 — Pricing Engine: YTM Solver
