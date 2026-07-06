@@ -201,6 +201,8 @@ Build and test the YTM solver.
 - Convergence failure returns correct error message in both English and Spanish
 - Unit tests pass for at least 5 bond examples with known YTMs
 
+**Status: DONE** — `backend/crfa/pricing/ytm.py`. `solve_ytm` prices future cash flows on an **Actual/365** discount base (per decisions.md, independent of the accrual day-count) and Brent-solves the unique EAY (PV strictly decreasing → sign-bracketed, xtol 1e-12 ≪ 0.01 bps). `eay_to_nominal`/`nominal_to_eay` convert at the coupon frequency (round-trip exact). `bond_ytm`/`cda_ytm` wrap clean→accrued→dirty→solve. `YtmError` carries `error_en`/`error_es` (codes: invalid_price, no_cashflows, no_convergence) for the API contract. 16 tests (127 total): 9 known-yield bonds incl. short/long/high(50%)/near-zero/negative, accrued round-trip, EAY↔nominal, all three error paths.
+
 ---
 
 ## Step 10 — Pricing Engine: Discount Curve Constructor

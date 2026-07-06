@@ -20,10 +20,22 @@ from crfa.pricing.daycount import (
     PERIODS_PER_YEAR,
     year_fraction,
 )
+from crfa.pricing.ytm import (
+    YtmError,
+    YtmResult,
+    bond_ytm,
+    cda_ytm,
+    eay_to_nominal,
+    nominal_to_eay,
+    present_value,
+    solve_ytm,
+)
 
 __all__ = [
     "ParaguayCalendar", "easter_sunday",
     "CashFlow", "accrual_periods", "accrued_interest", "add_months",
     "bond_cashflows", "cda_cashflows", "dirty_price",
     "MONTHS_PER_PERIOD", "PERIODS_PER_YEAR", "year_fraction",
+    "YtmError", "YtmResult", "bond_ytm", "cda_ytm", "eay_to_nominal",
+    "nominal_to_eay", "present_value", "solve_ytm",
 ]
