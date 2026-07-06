@@ -1,0 +1,139 @@
+"""GET /api/curves/* — curve data for the UI explorer (build_order.md Step 13).
+
+Returns the **published** curve snapshots (raw stored rates, as the source
+publishes them) for the latest date, a historical range, and an ingestion-status
+summary. Distinct from the /price ``chart_data``, which is the pricing view in EAY.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, Query
+
+from crfa import config
+from crfa.api.deps import get_conn
+from crfa.pricing.errors import PricingError
+
+router = APIRouter()
+
+CurrencyQ = Literal["PYG", "USD"]
+TypeQ = Literal["sovereign", "corporate", "cda"]
+
+
+def _spec(type_: str, currency: str, rating: Optional[str],
+          institution_type: Optional[str]) -> tuple[str, str, list, str, str, str]:
+    """(table, extra_where, params, tenor_sql, value_col, null_filter) for a curve."""
+    if type_ == "sovereign":
+        table = "sovereign_pyg_zero" if currency == "PYG" else "sovereign_usd_zero"
+        return table, "", [], "plazo_days / 365.0", "yield_pct", ""
+    if type_ == "corporate":
+        if not rating:
+            raise PricingError("Query parameter 'rating' is required for corporate curves.",
+                               "El parámetro 'rating' es obligatorio para curvas "
+                               "corporativas.", code="missing_param")
+        if rating not in config.RATINGS_IN_SCOPE:
+            raise PricingError(f"Rating {rating!r} is out of scope.",
+                               f"La calificación {rating!r} está fuera de alcance.",
+                               code="invalid_param")
+        return ("corporate_curves", "currency = ? AND rating = ?", [currency, rating],
+                "tenor_years", "zero_rate_pct", "")
+    # cda
+    if not institution_type:
+        raise PricingError(
+            "Query parameter 'institution_type' is required for CDA curves.",
+            "El parámetro 'institution_type' es obligatorio para curvas de CDA.",
+            code="missing_param")
+    return ("cda_rates", "currency = ? AND institution_type = ?",
+            [currency, institution_type], "tenor_days / 365.0", "rate_nominal_pct",
+            " AND rate_nominal_pct IS NOT NULL")
+
+
+def _rows(conn, spec, as_of: str) -> list[dict]:
+    table, where, params, tenor_sql, value_col, null_filter = spec
+    clause = (where + " AND " if where else "") + "as_of_date = ?" + null_filter
+    rows = conn.execute(
+        f"SELECT {tenor_sql}, {value_col} FROM {table} WHERE {clause} "
+        f"ORDER BY {tenor_sql}", (*params, as_of)).fetchall()
+    return [{"tenor_years": round(t, 4), "rate_pct": v} for t, v in rows]
+
+
+def _max_as_of(conn, spec, upper: str | None = None) -> str | None:
+    table, where, params, *_ = spec
+    clause = where
+    p = list(params)
+    if upper:
+        clause = (where + " AND " if where else "") + "as_of_date <= ?"
+        p.append(upper)
+    sql = f"SELECT MAX(as_of_date) FROM {table}" + (f" WHERE {clause}" if clause else "")
+    row = conn.execute(sql, p).fetchone()
+    return row[0] if row else None
+
+
+@router.get("/curves/latest")
+def curves_latest(
+    currency: CurrencyQ,
+    type: TypeQ,
+    rating: Optional[str] = None,
+    institution_type: Optional[Literal["banco", "financiera"]] = None,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    spec = _spec(type, currency, rating, institution_type)
+    as_of = _max_as_of(conn, spec)
+    if as_of is None:
+        raise PricingError("No curve data available for the requested parameters.",
+                           "No hay datos de curva para los parámetros solicitados.",
+                           code="not_found")
+    out = {"as_of_date": as_of, "currency": currency, "type": type,
+           "data": _rows(conn, spec, as_of)}
+    if rating:
+        out["rating"] = rating
+    if institution_type:
+        out["institution_type"] = institution_type
+    return out
+
+
+@router.get("/curves/history")
+def curves_history(
+    currency: CurrencyQ,
+    type: TypeQ,
+    rating: Optional[str] = None,
+    institution_type: Optional[Literal["banco", "financiera"]] = None,
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    spec = _spec(type, currency, rating, institution_type)
+    table, where, params, *_ = spec
+    clause_parts = [where] if where else []
+    p = list(params)
+    if from_date:
+        clause_parts.append("as_of_date >= ?"); p.append(from_date)
+    if to_date:
+        clause_parts.append("as_of_date <= ?"); p.append(to_date)
+    clause = " AND ".join(clause_parts)
+    sql = (f"SELECT DISTINCT as_of_date FROM {table}"
+           + (f" WHERE {clause}" if clause else "") + " ORDER BY as_of_date")
+    dates = [r[0] for r in conn.execute(sql, p).fetchall()]
+
+    out = {"currency": currency, "type": type,
+           "snapshots": [{"as_of_date": d, "data": _rows(conn, spec, d)} for d in dates]}
+    if rating:
+        out["rating"] = rating
+    if institution_type:
+        out["institution_type"] = institution_type
+    return out
+
+
+@router.get("/curves/metadata")
+def curves_metadata(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
+    # Latest ingestion record per curve_type.
+    rows = conn.execute(
+        "SELECT curve_type, as_of_date, ingestion_timestamp, status, notes "
+        "FROM curve_metadata m WHERE ingestion_timestamp = "
+        "(SELECT MAX(ingestion_timestamp) FROM curve_metadata WHERE curve_type = "
+        "m.curve_type) ORDER BY curve_type").fetchall()
+    return {"curves": [
+        {"curve_type": r[0], "as_of_date": r[1], "ingestion_timestamp": r[2],
+         "status": r[3], "notes": r[4]} for r in rows]}

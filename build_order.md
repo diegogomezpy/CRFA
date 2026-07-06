@@ -292,6 +292,8 @@ Build and test all API endpoints.
 - All endpoints tested with valid and invalid inputs
 - Response schemas match `api/endpoints.md` exactly
 
+**Status: DONE** — `backend/crfa/api/{app,pricing,curves,deps}.py`. `POST /api/price` assembles the whole engine (cash flows → discount curve → YTM → spreads → bilingual explanation → chart_data) for bonds and CDAs, fair-value and market modes. `GET /api/curves/{latest,history,metadata}` serve the published snapshots + ingestion status; `/api/ingest/trigger` from Step 7. Bilingual error handlers map `PricingError`→status-by-code (400 malformed/invalid input incl. sub-BBB, 422 unpriceable/semantic), Pydantic→400, uncaught→500, all as `{error_en,error_es}`. Run with `uvicorn crfa.api.app:app`. 15 endpoint tests (171 total); real-DB smoke matches the manual pricing (PYG BBB @96 → 16.06% EAY, Z 967/credit 671).
+
 ---
 
 ## Step 14 — Frontend: Project Setup and Language Toggle
