@@ -247,6 +247,8 @@ Build and test all spread calculations.
 - Z-spread minus credit spread gives correct richness/cheapness indication
 - Unit tests pass for all three metrics with and without market price input
 
+**Status: DONE** — `backend/crfa/pricing/spreads.py`. **G-spread** = YTM − sovereign zero at remaining maturity. **Credit spread** = the discount curve's spread layer at maturity (corporate − sovereign). **Z-spread** = constant spread over the sovereign base (the curve's `base`, AA-proxied for USD >3y) Brent-solved to reprice to the market dirty price; N/A without a market price. **Richness/cheapness** = Z − credit (+ cheap, − rich, ~0 fair). CDAs → all spreads N/A (YTM only). `fair_ytm`/`price_on_curve` price off the curve for fair-value mode. 10 tests (149 total); real-DB end-to-end sane (PYG BBB fair 13.10% EAY with G≈credit≈670bps; clean 96 → 16.06%, Z 967 − credit 671 = +296bps → cheap).
+
 ---
 
 ## Step 12 — Pricing Engine: Explanation Text Generator

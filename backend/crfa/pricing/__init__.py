@@ -29,6 +29,16 @@ from crfa.pricing.discount import (
     continuous_to_eay,
 )
 from crfa.pricing.errors import PricingError
+from crfa.pricing.spreads import (
+    SpreadResult,
+    bond_spreads,
+    credit_spread_bps,
+    fair_ytm,
+    g_spread_bps,
+    price_on_curve,
+    richness,
+    z_spread_bps,
+)
 from crfa.pricing.ytm import (
     YtmError,
     YtmResult,
@@ -48,6 +58,8 @@ __all__ = [
     "PricingError",
     "Curve", "CurveError", "DiscountCurve", "bond_discount_curve",
     "cda_discount_curve", "continuous_to_eay",
+    "SpreadResult", "bond_spreads", "credit_spread_bps", "fair_ytm",
+    "g_spread_bps", "price_on_curve", "richness", "z_spread_bps",
     "YtmError", "YtmResult", "bond_ytm", "cda_ytm", "eay_to_nominal",
     "nominal_to_eay", "present_value", "solve_ytm",
 ]
