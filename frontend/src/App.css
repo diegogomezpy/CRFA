@@ -358,6 +358,12 @@ button.link {
   color: var(--text-h);
 }
 
+.price-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
 .unit-toggle {
   display: inline-flex;
   border: 1px solid var(--border);

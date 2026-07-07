@@ -51,6 +51,17 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
             </span>
           </Row>
 
+          <Row label={result.price_is_fair_value ? t("output.fairPrice") : t("output.cleanPrice")}>
+            <span className="price-value">{result.clean_price_per_100.toFixed(3)}</span>
+            <span className="muted">{t("output.per100")}</span>
+          </Row>
+          <Row label={t("output.dirtyPrice")}>
+            {result.dirty_price_per_100.toFixed(3)}{" "}
+            <span className="muted">
+              ({t("output.accrued")} {result.accrued_interest_per_100.toFixed(3)})
+            </span>
+          </Row>
+
           {!isCda && (
             <>
               <Row label={t("output.gSpread")}>{bps(result.g_spread_bps, t("output.na"))} {result.g_spread_bps !== null && t("output.bps")}</Row>

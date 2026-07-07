@@ -36,6 +36,10 @@ export interface ChartPoint {
 export interface PriceResponse {
   ytm_eay_pct: number;
   ytm_nominal_pct: number;
+  clean_price_per_100: number;
+  dirty_price_per_100: number;
+  accrued_interest_per_100: number;
+  price_is_fair_value: boolean;
   g_spread_bps: number | null;
   z_spread_bps: number | null;
   credit_spread_bps: number | null;

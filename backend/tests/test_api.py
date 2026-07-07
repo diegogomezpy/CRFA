@@ -83,6 +83,32 @@ def test_price_bond_fair_value(client):
     assert b["chart_data"]["bond_position"]["ytm_pct"] == b["ytm_eay_pct"]
 
 
+def test_price_fair_value_price_output(client):
+    r = client.post("/api/price", json=_bond())          # no clean price -> fair value
+    b = r.json()
+    assert b["price_is_fair_value"] is True
+    assert 50 < b["clean_price_per_100"] < 150            # sensible price per 100
+    # Dirty = clean + accrued (per 100).
+    assert b["dirty_price_per_100"] == pytest.approx(
+        b["clean_price_per_100"] + b["accrued_interest_per_100"], abs=1e-3)
+
+
+def test_price_market_clean_price_echoed(client):
+    r = client.post("/api/price", json=_bond(clean_price=96.0))
+    b = r.json()
+    assert b["price_is_fair_value"] is False
+    assert b["clean_price_per_100"] == pytest.approx(96.0)
+    assert b["dirty_price_per_100"] == pytest.approx(96.0 + b["accrued_interest_per_100"])
+
+
+def test_price_per_100_is_face_value_invariant(client):
+    small = client.post("/api/price", json=_bond(face_value=100)).json()
+    big = client.post("/api/price", json=_bond(face_value=1_000_000)).json()
+    # YTM and the per-100 price must not depend on the face value.
+    assert big["ytm_eay_pct"] == pytest.approx(small["ytm_eay_pct"], abs=1e-6)
+    assert big["clean_price_per_100"] == pytest.approx(small["clean_price_per_100"], abs=1e-3)
+
+
 def test_price_bond_with_market_price_has_zspread(client):
     r = client.post("/api/price", json=_bond(clean_price=96.0))
     assert r.status_code == 200, r.text

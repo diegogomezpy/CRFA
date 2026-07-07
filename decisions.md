@@ -10,8 +10,8 @@
 
 ## Scope
 
-**Output is YTM only, not price.**
-*Traders manually apply their reservation price and spread. The system is a pricing reference tool, not a quote generator.*
+**Output is YTM plus a reference price per 100 of face.**
+*Primary output is the YTM; the engine also returns the clean and dirty price per 100 of face (the curve-implied fair value when no market price is given, or the quoted clean price + accrued when one is). Prices are quoted per 100 of face regardless of the input face value. (Revised 2026-07 from the original "YTM only" — traders still apply their own reservation price, but the reference price is shown alongside.)*
 
 **Phase 1 data sources: BCP only.**
 *C-Bonds transaction data and bank CDA quotes deferred to Phase 2 to reduce initial complexity.*

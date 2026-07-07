@@ -21,7 +21,6 @@ from crfa.pricing.cashflows import (
     accrued_interest,
     bond_cashflows,
     cda_cashflows,
-    dirty_price,
 )
 from crfa.pricing.daycount import PERIODS_PER_YEAR
 from crfa.pricing.discount import (
@@ -85,6 +84,10 @@ class ChartData(BaseModel):
 class PriceResponse(BaseModel):
     ytm_eay_pct: float
     ytm_nominal_pct: float
+    clean_price_per_100: float          # per 100 of face; curve-implied fair value if no price given
+    dirty_price_per_100: float
+    accrued_interest_per_100: float
+    price_is_fair_value: bool           # True when no market price was supplied
     g_spread_bps: Optional[float]
     z_spread_bps: Optional[float]
     credit_spread_bps: Optional[float]
@@ -176,9 +179,19 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
     accrued = accrued_interest(req.settlement_date, req.issue_date, req.maturity_date,
                                req.coupon_rate_pct, req.face_value,
                                req.coupon_frequency, dcc)
+    # Prices are quoted per 100 of face (clean_price validation is 1..200), while
+    # the cash flows and accrued are in face-value units. Normalise between them.
+    scale = req.face_value / 100.0
+    accrued_100 = accrued / scale
     has_price = req.clean_price is not None
-    dirty = (dirty_price(req.clean_price, accrued) if has_price
-             else price_on_curve(dc, flows, req.settlement_date))
+    if has_price:
+        clean_100 = req.clean_price
+        dirty_100 = clean_100 + accrued_100
+        dirty = dirty_100 * scale                                   # face units, for the solver
+    else:
+        dirty = price_on_curve(dc, flows, req.settlement_date)      # face units
+        dirty_100 = dirty / scale
+        clean_100 = dirty_100 - accrued_100
 
     ytm = solve_ytm(flows, req.settlement_date, dirty)
     nominal = eay_to_nominal(ytm, PERIODS_PER_YEAR[req.coupon_frequency])
@@ -197,6 +210,10 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
     return PriceResponse(
         ytm_eay_pct=round(ytm * 100, 2),
         ytm_nominal_pct=round(nominal * 100, 2),
+        clean_price_per_100=round(clean_100, 4),
+        dirty_price_per_100=round(dirty_100, 4),
+        accrued_interest_per_100=round(accrued_100, 4),
+        price_is_fair_value=not has_price,
         g_spread_bps=_round(spreads.g_spread_bps),
         z_spread_bps=_round(spreads.z_spread_bps),
         credit_spread_bps=_round(spreads.credit_spread_bps),
