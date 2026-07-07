@@ -84,6 +84,15 @@ def _finish(curve, cfg, tenor_grid_days, dates, z, all_values, flagged_list) -> 
     }
 
 
+def _interp_row(by_date, as_of, grid) -> list[float | None]:
+    """Interpolate one snapshot onto the shared tenor grid; None past its coverage."""
+    tenors, values = by_date[as_of]
+    ta, va = np.asarray(tenors), np.asarray(values)
+    max_cov = ta.max()
+    interp = np.interp(grid, ta, va)
+    return [round(float(v), 4) if tg <= max_cov else None for tg, v in zip(grid, interp)]
+
+
 def _build_table_surface(conn, curve, cfg, tenor_step_days) -> dict:
     rows = conn.execute(
         f"SELECT as_of_date, {cfg['tenor_col']}, {cfg['value_col']} "
@@ -100,7 +109,6 @@ def _build_table_surface(conn, curve, cfg, tenor_step_days) -> dict:
 
     flagged = suspect_sovereign_dates(conn) if curve == "sovereign_pyg" else {}
     dates = [d for d in sorted(by_date) if d not in flagged]
-    flagged_list = [{"date": d, "reason": r} for d, r in sorted(flagged.items())]
     if not dates:
         return _empty(curve, cfg)
 
@@ -108,18 +116,60 @@ def _build_table_surface(conn, curve, cfg, tenor_step_days) -> dict:
     z: list[list[float | None]] = []
     all_values: list[float] = []
     for as_of in dates:
-        tenors, values = by_date[as_of]
-        ta, va = np.asarray(tenors), np.asarray(values)
-        max_cov = ta.max()
-        interp = np.interp(grid, ta, va)
-        row: list[float | None] = []
-        for tg, v in zip(grid, interp):
-            if tg <= max_cov:
-                row.append(round(float(v), 4)); all_values.append(round(float(v), 4))
-            else:
-                row.append(None)
+        row = _interp_row(by_date, as_of, grid)
         z.append(row)
+        all_values.extend(v for v in row if v is not None)
+
+    # Flagged snapshots carry their data too (with the reason) so the viewer can
+    # toggle them on. Color range is computed from the clean data only, so the
+    # flagged outliers read as visibly off-scale when shown.
+    flagged_list = [{"date": d, "reason": flagged[d],
+                     "time_years": round(_decimal_year(d), 4),
+                     "z": _interp_row(by_date, d, grid)}
+                    for d in sorted(flagged) if d in by_date]
     return _finish(curve, cfg, grid, dates, z, all_values, flagged_list)
+
+
+def build_corporate_surface(conn: sqlite3.Connection, currency: str,
+                            rating: str) -> dict:
+    """3D corporate NSS surface for one (currency, rating), on the native 39-tenor
+    grid (years). Months where the rating was not published are simply absent."""
+    curve = f"corporate_{currency.lower()}_{rating.lower()}"
+    cfg = {"label": f"{currency} {rating} Corporate NSS", "z_label": "Zero rate (%)"}
+    rows = conn.execute(
+        "SELECT as_of_date, tenor_years, zero_rate_pct FROM corporate_curves "
+        "WHERE currency = ? AND rating = ? ORDER BY as_of_date, tenor_years",
+        (currency, rating)).fetchall()
+    if not rows:
+        return _empty(curve, cfg)
+
+    by_date: dict[str, dict[float, float]] = {}
+    for as_of, tenor, val in rows:
+        by_date.setdefault(as_of, {})[tenor] = val
+    dates = sorted(by_date)
+    tenors = sorted({t for d in by_date.values() for t in d})
+    tidx = {t: j for j, t in enumerate(tenors)}
+
+    z: list[list[float | None]] = []
+    all_values: list[float] = []
+    for d in dates:
+        row: list[float | None] = [None] * len(tenors)
+        for t, v in by_date[d].items():
+            row[tidx[t]] = round(v, 4)
+            all_values.append(v)
+        z.append(row)
+
+    vals = np.asarray(all_values)
+    return {
+        "curve": curve, "label": cfg["label"], "z_label": cfg["z_label"],
+        "tenor_years": [round(t, 4) for t in tenors],
+        "dates": dates, "time_years": [round(_decimal_year(d), 4) for d in dates],
+        "z": z,
+        "z_min": round(float(vals.min()), 4), "z_max": round(float(vals.max()), 4),
+        "color_min": round(float(np.percentile(vals, 2)), 4),
+        "color_max": round(float(np.percentile(vals, 98)), 4),
+        "flagged": [],
+    }
 
 
 def build_surface(conn: sqlite3.Connection, curve: str = "sovereign_pyg", *,

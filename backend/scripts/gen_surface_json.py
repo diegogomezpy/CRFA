@@ -16,28 +16,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from crfa import config  # noqa: E402
 from crfa.db import get_connection  # noqa: E402
-from crfa.viz.surface import CURVE_CONFIGS, build_surface  # noqa: E402
+from crfa.viz.surface import (  # noqa: E402
+    CURVE_CONFIGS,
+    build_corporate_surface,
+    build_surface,
+)
 
 _OUT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public"
+_RATINGS = ["AAA", "AA", "A", "BBB"]
+
+
+def _write(out_name: str, payload: dict) -> None:
+    out = _OUT_DIR / out_name
+    out.write_text(json.dumps(payload), encoding="utf-8")
+    print(f"wrote {out.name}  ({len(payload['dates'])} dates x "
+          f"{len(payload['tenor_years'])} tenors, {out.stat().st_size // 1024} KB)")
 
 
 def main() -> int:
-    # No arg -> generate every curve; otherwise the named one(s).
-    curves = sys.argv[1:] or list(CURVE_CONFIGS)
-    for curve in curves:
-        if curve not in CURVE_CONFIGS:
-            print(f"unknown curve {curve!r}; known: {sorted(CURVE_CONFIGS)}", file=sys.stderr)
-            return 2
-
     _OUT_DIR.mkdir(parents=True, exist_ok=True)
     with get_connection(config.DB_PATH) as conn:
-        for curve in curves:
-            payload = build_surface(conn, curve)
-            out = _OUT_DIR / f"surface_{curve}.json"
-            out.write_text(json.dumps(payload), encoding="utf-8")
-            print(f"wrote {out.name}  ({len(payload['dates'])} dates x "
-                  f"{len(payload['tenor_years'])} tenors, "
-                  f"{out.stat().st_size // 1024} KB)")
+        for curve in CURVE_CONFIGS:                      # sovereign / fx / usd
+            _write(f"surface_{curve}.json", build_surface(conn, curve))
+        for currency in ("PYG", "USD"):                  # corporate NSS per rating
+            for rating in _RATINGS:
+                payload = build_corporate_surface(conn, currency, rating)
+                if payload["dates"]:
+                    _write(f"surface_corporate_{currency.lower()}_{rating.lower()}.json",
+                           payload)
     return 0
 
 

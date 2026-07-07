@@ -13,6 +13,10 @@
     "sovereignPyg": "Soberana PYG",
     "fxForward": "Forward PYG/USD",
     "usdSovereign": "Soberana USD (CIP)",
+    "corporatePyg": "Corporativa PYG",
+    "corporateUsd": "Corporativa USD",
+    "showFlagged": "⚠ Mostrar {{count}} corte(s) marcado(s)",
+    "hideFlagged": "Ocultar corte(s) marcado(s)",
     "hint": "La superficie coloreada se interpola entre cortes mensuales; las líneas oscuras marcan fechas de observación reales. Arrastre para rotar, desplace para acercar."
   },
   "lang": {

@@ -13,6 +13,10 @@
     "sovereignPyg": "PYG Sovereign",
     "fxForward": "PYG/USD FX Forward",
     "usdSovereign": "USD Sovereign (CIP)",
+    "corporatePyg": "PYG Corporate",
+    "corporateUsd": "USD Corporate",
+    "showFlagged": "⚠ Show {{count}} flagged snapshot(s)",
+    "hideFlagged": "Hide flagged snapshot(s)",
     "hint": "The colored surface is interpolated between monthly snapshots; the dark ribs mark actual observation dates. Drag to rotate, scroll to zoom."
   },
   "lang": {
