@@ -86,6 +86,18 @@
 
 .freshness.error { color: #b00020; }
 
+.admin-link {
+  font-size: 1.05rem;
+  text-decoration: none;
+  color: var(--text);
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1;
+}
+
+.admin-link:hover { background: var(--code-bg); }
+.admin-link.active { background: #2d6cdf; color: #fff; }
+
 .lang-toggle {
   display: flex;
   border: 1px solid var(--border);

@@ -10,6 +10,7 @@ env/
 # CRFA local database (regenerate with scripts/init_db.py)
 *.db
 *.sqlite
+*.db.backup-*
 *.sqlite3
 
 # Node / frontend (later phases)

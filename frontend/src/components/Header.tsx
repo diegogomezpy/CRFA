@@ -30,6 +30,8 @@ export default function Header() {
 
       <div className="header-right">
         <FreshnessIndicator />
+        <NavLink to="/admin" className={({ isActive }) => "admin-link" + (isActive ? " active" : "")}
+                 title={t("nav.admin")}>⚙</NavLink>
         <div className="lang-toggle" role="group" aria-label={t("lang.toggle")}>
           <button
             className={lang === "en" ? "active" : ""}
