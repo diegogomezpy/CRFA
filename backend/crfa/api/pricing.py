@@ -28,6 +28,7 @@ from crfa.pricing.discount import (
     USD_SOVEREIGN_MAX_YEARS,
     bond_discount_curve,
     cda_discount_curve,
+    sovereign_discount_curve,
 )
 from crfa.pricing.errors import PricingError
 from crfa.pricing.explain import build_explanation
@@ -42,7 +43,7 @@ _CHART_TENORS = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0]
 # --- schema ------------------------------------------------------------------
 
 class PriceRequest(BaseModel):
-    instrument_type: Literal["bond", "cda"]
+    instrument_type: Literal["bond", "treasury", "cda"]
     issuer_name: Optional[str] = None
     currency: Literal["PYG", "USD"]
     rating: Optional[str] = None
@@ -110,12 +111,13 @@ def _validate(req: PriceRequest) -> None:
                 f"La calificación {req.rating!r} está fuera de alcance — en la Fase 1 "
                 f"solo se cotizan {', '.join(config.RATINGS_IN_SCOPE)}.",
                 code="unsupported_rating")
-    else:  # cda
+    elif req.instrument_type == "cda":
         if not req.issuer_type:
             raise PricingError(
                 "An issuer type (banco/financiera) is required to price a CDA.",
                 "Se requiere un tipo de emisor (banco/financiera) para cotizar un CDA.",
                 code="issuer_type_required")
+    # treasury: neither rating nor issuer type — priced off the sovereign curve.
 
     if req.maturity_date <= req.settlement_date:
         raise PricingError("Maturity date must be after the settlement date.",
@@ -138,13 +140,14 @@ def _round(x: float | None, ndigits: int = 0) -> float | None:
 
 def _chart_data(dc, mat_years: float, ytm: float, instrument_type: str) -> ChartData:
     tenors = sorted(set(_CHART_TENORS) | {round(mat_years, 4)})
-    corporate = [ChartPoint(tenor_years=t, rate_pct=round(dc.zero_rate(t) * 100, 4))
-                 for t in tenors]
-    if instrument_type == "bond":
-        sovereign = [ChartPoint(tenor_years=t, rate_pct=round(dc.base.zero_rate(t) * 100, 4))
-                     for t in tenors]
-    else:
-        sovereign = []            # CDAs have no sovereign layer
+    pts = lambda fn: [ChartPoint(tenor_years=t, rate_pct=round(fn(t) * 100, 4))
+                      for t in tenors]
+    if instrument_type == "cda":
+        sovereign, corporate = [], pts(dc.zero_rate)      # deposit curve only
+    elif instrument_type == "treasury":
+        sovereign, corporate = pts(dc.zero_rate), []      # pure sovereign, no credit line
+    else:  # corporate bond: sovereign base + full (corporate) curve
+        sovereign, corporate = pts(dc.base.zero_rate), pts(dc.zero_rate)
     return ChartData(sovereign=sovereign, corporate=corporate,
                      bond_position=BondPosition(tenor_years=round(mat_years, 4),
                                                 ytm_pct=round(ytm * 100, 2)))
@@ -156,16 +159,18 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
     mat_years = (req.maturity_date - req.settlement_date).days / 365.0
     dcc = req.day_count_convention
 
-    if req.instrument_type == "bond":
-        flows = bond_cashflows(req.face_value, req.coupon_rate_pct, req.issue_date,
-                               req.maturity_date, req.coupon_frequency, dcc,
-                               business_day_convention=req.business_day_convention)
-        dc = bond_discount_curve(conn, req.currency, req.rating)
-    else:
+    if req.instrument_type == "cda":
         flows = cda_cashflows(req.face_value, req.coupon_rate_pct, req.issue_date,
                               req.maturity_date, req.coupon_frequency, dcc,
                               business_day_convention=req.business_day_convention)
         dc = cda_discount_curve(conn, req.currency, req.issuer_type)
+    else:  # bond or treasury: same cash flows, different discount curve
+        flows = bond_cashflows(req.face_value, req.coupon_rate_pct, req.issue_date,
+                               req.maturity_date, req.coupon_frequency, dcc,
+                               business_day_convention=req.business_day_convention)
+        dc = (sovereign_discount_curve(conn, req.currency)
+              if req.instrument_type == "treasury"
+              else bond_discount_curve(conn, req.currency, req.rating))
 
     accrued = accrued_interest(req.settlement_date, req.issue_date, req.maturity_date,
                                req.coupon_rate_pct, req.face_value,
@@ -179,9 +184,9 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
     spreads = bond_spreads(dc, flows, req.settlement_date, mat_years, ytm,
                            market_dirty=dirty if has_price else None)
 
-    proxy_applies = (req.instrument_type == "bond" and req.currency == "USD"
-                     and mat_years > USD_SOVEREIGN_MAX_YEARS)
-    tier = "FULL_MODEL" if req.instrument_type == "bond" else "CDA"
+    proxy_applies = (req.instrument_type in ("bond", "treasury")
+                     and req.currency == "USD" and mat_years > USD_SOVEREIGN_MAX_YEARS)
+    tier = {"bond": "FULL_MODEL", "treasury": "TREASURY", "cda": "CDA"}[req.instrument_type]
     expl = build_explanation(
         tier=tier, currency=req.currency, ytm_eay=ytm, ytm_nominal=nominal,
         as_of_dates=dc.as_of_dates, valuation_date=req.settlement_date,

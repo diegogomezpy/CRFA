@@ -10,7 +10,7 @@ const RATINGS = ["AAA", "AA", "A", "BBB"];
 const today = () => new Date().toISOString().slice(0, 10);
 
 interface FormState {
-  instrument_type: "bond" | "cda";
+  instrument_type: "bond" | "treasury" | "cda";
   issuer_name: string;
   currency: "PYG" | "USD";
   rating: string;
@@ -54,6 +54,7 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
   const [form, setForm] = useState<FormState>(DEFAULTS);
   const [submitting, setSubmitting] = useState(false);
   const isCda = form.instrument_type === "cda";
+  const isTreasury = form.instrument_type === "treasury";
 
   const set = (k: keyof FormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -86,6 +87,7 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
         <select value={form.instrument_type}
                 onChange={(e) => set("instrument_type", e.target.value)}>
           <option value="bond">{t("form.bond")}</option>
+          <option value="treasury">{t("form.treasury")}</option>
           <option value="cda">{t("form.cda")}</option>
         </select>
       </label>
@@ -103,7 +105,7 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
         </select>
       </label>
 
-      {!isCda && (
+      {!isCda && !isTreasury && (
         <label>
           {t("form.rating")}
           <select value={form.rating} onChange={(e) => set("rating", e.target.value)}>
@@ -224,11 +226,12 @@ function validate(f: FormState): Record<string, string> {
 
 function toRequest(f: FormState): PriceRequest {
   const isCda = f.instrument_type === "cda";
+  const isBond = f.instrument_type === "bond";
   return {
     instrument_type: f.instrument_type,
     issuer_name: f.issuer_name || null,
     currency: f.currency,
-    rating: isCda ? null : (f.rating as PriceRequest["rating"]),
+    rating: isBond ? (f.rating as PriceRequest["rating"]) : null,
     issuer_type: isCda ? f.issuer_type : null,
     face_value: Number(f.face_value),
     coupon_rate_pct: Number(f.coupon_rate_pct),

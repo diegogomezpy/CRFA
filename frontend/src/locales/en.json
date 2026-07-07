@@ -30,7 +30,8 @@
   "form": {
     "title": "Instrument",
     "instrumentType": "Instrument type",
-    "bond": "Bond",
+    "bond": "Corporate Bond",
+    "treasury": "Treasury / Government Bond",
     "cda": "CDA",
     "issuerName": "Issuer name",
     "currency": "Currency",
@@ -83,7 +84,7 @@
     "dataSources": "Data sources",
     "na": "N/A",
     "bps": "bps",
-    "method": { "FULL_MODEL": "Full Model", "CDA": "CDA Curve" },
+    "method": { "FULL_MODEL": "Full Model", "TREASURY": "Sovereign", "CDA": "CDA Curve" },
     "zSpreadTooltip": "Z-spread requires a market price input.",
     "explanation": "Explanation",
     "explanationHide": "Hide",

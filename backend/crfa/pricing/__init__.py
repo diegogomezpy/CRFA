@@ -27,6 +27,7 @@ from crfa.pricing.discount import (
     bond_discount_curve,
     cda_discount_curve,
     continuous_to_eay,
+    sovereign_discount_curve,
 )
 from crfa.pricing.errors import PricingError
 from crfa.pricing.explain import ExplanationResult, build_explanation
@@ -58,7 +59,7 @@ __all__ = [
     "MONTHS_PER_PERIOD", "PERIODS_PER_YEAR", "year_fraction",
     "PricingError",
     "Curve", "CurveError", "DiscountCurve", "bond_discount_curve",
-    "cda_discount_curve", "continuous_to_eay",
+    "cda_discount_curve", "continuous_to_eay", "sovereign_discount_curve",
     "SpreadResult", "bond_spreads", "credit_spread_bps", "fair_ytm",
     "g_spread_bps", "price_on_curve", "richness", "z_spread_bps",
     "ExplanationResult", "build_explanation",

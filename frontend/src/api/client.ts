@@ -2,7 +2,7 @@
 // (see vite.config.ts). Errors carry the backend's bilingual {error_en, error_es}.
 
 export type Currency = "PYG" | "USD";
-export type InstrumentType = "bond" | "cda";
+export type InstrumentType = "bond" | "treasury" | "cda";
 export type Rating = "AAA" | "AA" | "A" | "BBB";
 export type IssuerType = "banco" | "financiera";
 export type CurveType = "sovereign" | "corporate" | "cda";

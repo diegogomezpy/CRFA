@@ -195,26 +195,52 @@ def _pyg_bond_curve(conn, rating: str, as_of: str | None) -> DiscountCurve:
         as_of_dates={"sovereign": sov.as_of, "corporate": corp.as_of})
 
 
-def _usd_bond_curve(conn, rating: str, as_of: str | None) -> DiscountCurve:
-    usd_sov = _sovereign_curve(conn, "USD", as_of)          # to ~3y
-    corp = _corporate_curve(conn, "USD", rating, as_of)
-    aa = corp if rating == USD_PROXY_RATING else _corporate_curve(
-        conn, "USD", USD_PROXY_RATING, as_of)
+def _usd_sovereign_reference(conn, as_of: str | None) -> tuple[Curve, str, str]:
+    """USD sovereign reference: the CIP curve to 3y, then AA corporate as proxy.
 
-    # Sovereign reference: USD sovereign to 3y, then AA corporate as proxy beyond.
+    Returns (curve, sovereign_as_of, proxy_as_of). The AA corporate curve stands
+    in for the sovereign beyond the FX-forward's 3-year coverage (decisions.md).
+    """
+    usd_sov = _sovereign_curve(conn, "USD", as_of)          # to ~3y
+    aa = _corporate_curve(conn, "USD", USD_PROXY_RATING, as_of)
     keep = usd_sov.tenors <= USD_SOVEREIGN_MAX_YEARS
     ext = aa.tenors > USD_SOVEREIGN_MAX_YEARS
-    ref_tenors = np.concatenate([usd_sov.tenors[keep], aa.tenors[ext]])
-    ref_rates = np.concatenate([usd_sov.rates[keep], aa.rates[ext]])
-    ref = Curve(ref_tenors, ref_rates, "USD sovereign (AA-proxied >3y)", usd_sov.as_of)
+    ref = Curve(np.concatenate([usd_sov.tenors[keep], aa.tenors[ext]]),
+                np.concatenate([usd_sov.rates[keep], aa.rates[ext]]),
+                "USD sovereign (AA-proxied >3y)", usd_sov.as_of)
+    return ref, usd_sov.as_of, aa.as_of
 
+
+def _usd_bond_curve(conn, rating: str, as_of: str | None) -> DiscountCurve:
+    ref, sov_as_of, aa_as_of = _usd_sovereign_reference(conn, as_of)
+    corp = _corporate_curve(conn, "USD", rating, as_of)
     spread = _spread_curve(ref, corp, f"USD {rating} credit spread")
     return DiscountCurve(
         base=ref, spread=spread, currency="USD",
         label=f"USD {rating} bond discount curve", kind="bond",
-        as_of_dates={"sovereign": usd_sov.as_of, "corporate": corp.as_of,
-                     "proxy": aa.as_of},
+        as_of_dates={"sovereign": sov_as_of, "corporate": corp.as_of,
+                     "proxy": aa_as_of},
         sovereign_cutoff_years=USD_SOVEREIGN_MAX_YEARS)
+
+
+def sovereign_discount_curve(conn: sqlite3.Connection, currency: str,
+                             as_of: str | None = None) -> DiscountCurve:
+    """Pure sovereign discount curve for a treasury/government bond — no credit
+    layer (spread=None), so credit spread is N/A but G/Z-spread over the sovereign
+    still apply. USD proxies the sovereign with AA corporate beyond 3 years."""
+    if currency == "PYG":
+        sov = _sovereign_curve(conn, "PYG", as_of)
+        return DiscountCurve(base=sov, spread=None, currency="PYG",
+                             label="PYG treasury discount curve", kind="bond",
+                             as_of_dates={"sovereign": sov.as_of})
+    if currency == "USD":
+        ref, sov_as_of, aa_as_of = _usd_sovereign_reference(conn, as_of)
+        return DiscountCurve(base=ref, spread=None, currency="USD",
+                             label="USD treasury discount curve", kind="bond",
+                             as_of_dates={"sovereign": sov_as_of, "proxy": aa_as_of},
+                             sovereign_cutoff_years=USD_SOVEREIGN_MAX_YEARS)
+    raise CurveError(f"Unsupported currency {currency!r}.",
+                     f"Moneda no soportada {currency!r}.", code="unsupported_currency")
 
 
 def bond_discount_curve(conn: sqlite3.Connection, currency: str, rating: str,

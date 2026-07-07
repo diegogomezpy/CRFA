@@ -30,7 +30,8 @@
   "form": {
     "title": "Instrumento",
     "instrumentType": "Tipo de instrumento",
-    "bond": "Bono",
+    "bond": "Bono Corporativo",
+    "treasury": "Bono de Tesorería / Gobierno",
     "cda": "CDA",
     "issuerName": "Nombre del emisor",
     "currency": "Moneda",
@@ -83,7 +84,7 @@
     "dataSources": "Fuentes de datos",
     "na": "N/D",
     "bps": "pb",
-    "method": { "FULL_MODEL": "Modelo Completo", "CDA": "Curva de CDA" },
+    "method": { "FULL_MODEL": "Modelo Completo", "TREASURY": "Soberano", "CDA": "Curva de CDA" },
     "zSpreadTooltip": "El Z-spread requiere un precio de mercado.",
     "explanation": "Explicación",
     "explanationHide": "Ocultar",

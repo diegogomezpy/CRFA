@@ -26,6 +26,7 @@ _STALE_DAYS = config.STALENESS_THRESHOLD_DAYS
 
 _TIER_LABEL = {
     "FULL_MODEL": ("full model", "modelo completo"),
+    "TREASURY": ("sovereign curve", "curva soberana"),
     "CDA": ("CDA deposit-rate curve", "curva de tasas de CDA"),
 }
 _ASSESSMENT = {
@@ -159,6 +160,33 @@ def _bond_explanation(currency, rating, ytm_eay, ytm_nominal, as_of_dates,
             f"{method_es} {yield_es} {spread_es}")
 
 
+def _treasury_explanation(currency, ytm_eay, ytm_nominal, as_of_dates,
+                          spreads: SpreadResult, has_market_price) -> tuple[str, str]:
+    sov_en, sov_es = _sovereign_name(currency)
+    sov_d = _ddmmyyyy(as_of_dates["sovereign"])
+    ey, ny = _pct(ytm_eay), _pct(ytm_nominal)
+    g = _bps(spreads.g_spread_bps)
+
+    method_en = (f"Priced as a government bond directly off the {sov_en} (as of "
+                 f"{sov_d}); no credit-spread layer is applied.")
+    method_es = (f"Cotizado como bono de gobierno directamente sobre la {sov_es} (al "
+                 f"{sov_d}); no se aplica capa de spread de crédito.")
+    if has_market_price and spreads.z_spread_bps is not None:
+        z = _bps(spreads.z_spread_bps)
+        yield_en = (f"At the quoted price the yield to maturity is {ey}% EAY "
+                    f"({ny}% nominal), a Z-spread of {z} bps over the sovereign "
+                    f"(G-spread {g} bps).")
+        yield_es = (f"Al precio cotizado el rendimiento al vencimiento es {ey}% TEA "
+                    f"({ny}% nominal), un Z-spread de {z} pb sobre la soberana "
+                    f"(G-spread {g} pb).")
+    else:
+        yield_en = (f"The fair-value yield to maturity is {ey}% EAY ({ny}% nominal); "
+                    f"the G-spread over the sovereign is {g} bps.")
+        yield_es = (f"El rendimiento al vencimiento de valor razonable es {ey}% TEA "
+                    f"({ny}% nominal); el G-spread sobre la soberana es {g} pb.")
+    return f"{method_en} {yield_en}", f"{method_es} {yield_es}"
+
+
 def _cda_explanation(currency, institution_type, ytm_eay, ytm_nominal,
                      as_of_dates) -> tuple[str, str]:
     cda_en, cda_es = _cda_name(currency, institution_type)
@@ -193,6 +221,16 @@ def build_explanation(*, tier: str, currency: str, ytm_eay: float, ytm_nominal: 
             {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"]},
             {"name": names["corporate"][0], "as_of_date": as_of_dates["corporate"]},
         ]
+        if proxy_applies and as_of_dates.get("proxy"):
+            aa_en, _ = _corporate_name(currency, "AA")
+            curves_used.append({"name": f"{aa_en} (sovereign proxy >3y)",
+                                "as_of_date": as_of_dates["proxy"]})
+    elif tier == "TREASURY":
+        names = {"sovereign": _sovereign_name(currency)}
+        body_en, body_es = _treasury_explanation(currency, ytm_eay, ytm_nominal,
+                                                 as_of_dates, spreads, has_market_price)
+        curves_used = [
+            {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"]}]
         if proxy_applies and as_of_dates.get("proxy"):
             aa_en, _ = _corporate_name(currency, "AA")
             curves_used.append({"name": f"{aa_en} (sovereign proxy >3y)",

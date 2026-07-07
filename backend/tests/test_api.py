@@ -91,6 +91,28 @@ def test_price_bond_with_market_price_has_zspread(client):
     assert "Z-spread" in b["explanation_en"] and "Z-spread" in b["explanation_es"]
 
 
+def test_price_treasury_uses_sovereign_curve(client):
+    r = client.post("/api/price", json=_bond(instrument_type="treasury", rating=None))
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["pricing_method"] == "TREASURY"
+    assert b["credit_spread_bps"] is None          # no credit layer
+    assert b["g_spread_bps"] is not None           # G/Z still over sovereign
+    assert len(b["curves_used"]) == 1              # sovereign only
+    assert "sovereign" in b["curves_used"][0]["name"].lower()
+    assert "government bond" in b["explanation_en"]
+    assert "bono de gobierno" in b["explanation_es"]
+    # Chart shows the sovereign line, not a duplicate corporate line.
+    assert b["chart_data"]["sovereign"] and not b["chart_data"]["corporate"]
+
+
+def test_price_treasury_below_corporate(client):
+    treas = client.post("/api/price", json=_bond(instrument_type="treasury", rating=None)).json()
+    corp = client.post("/api/price", json=_bond(rating="BBB")).json()
+    # A government bond yields less than a corporate (no credit spread on top).
+    assert treas["ytm_eay_pct"] < corp["ytm_eay_pct"]
+
+
 def test_price_cda(client):
     body = {
         "instrument_type": "cda", "currency": "PYG", "issuer_type": "banco",
