@@ -27,6 +27,7 @@ class SourceResult(BaseModel):
     source: str
     status: str
     rows_ingested: int
+    detail: str | None = None
 
 
 class IngestResponse(BaseModel):

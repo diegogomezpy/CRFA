@@ -26,8 +26,9 @@
   },
   "freshness": {
     "label": "Curvas al",
-    "stale": "Datos desactualizados",
-    "staleTitle": "{{count}} curva(s) con más de 45 días",
+    "stale": "Desactualizadas",
+    "staleTitle": "{{count}} curva(s) con más de 45 días:",
+    "daysOld": "{{count}}d de antigüedad",
     "loading": "Cargando estado de curvas…",
     "error": "Estado de curvas no disponible"
   },

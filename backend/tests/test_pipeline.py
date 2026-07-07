@@ -120,7 +120,8 @@ def test_rewrite_without_new_rows_reports_skipped(db_conn):
     report = run_ingestion(db_conn, sources=["cda"], runners={"cda": rewriter},
                            progress=lambda *_: None)
     cda = report["results"][0]
-    assert cda == {"source": "cda", "status": "SKIPPED", "rows_ingested": 0}
+    assert cda["source"] == "cda" and cda["status"] == "SKIPPED" and cda["rows_ingested"] == 0
+    assert "nothing new" in cda["detail"]
     assert db_conn.execute("SELECT COUNT(*) FROM cda_rates").fetchone()[0] == 1
 
 

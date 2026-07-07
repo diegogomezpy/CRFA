@@ -114,6 +114,6 @@ export const api = {
       "/api/curves/history?" + new URLSearchParams(params).toString()),
 
   ingest: (sources?: string[]) =>
-    request<{ status: string; results: { source: string; status: string; rows_ingested: number }[] }>(
+    request<{ status: string; results: { source: string; status: string; rows_ingested: number; detail?: string | null }[] }>(
       "/api/ingest/trigger", { method: "POST", body: JSON.stringify({ sources: sources ?? null }) }),
 };

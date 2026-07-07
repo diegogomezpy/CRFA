@@ -8,8 +8,12 @@ const SOURCES = ["sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero",
 
 interface RunResult {
   status: string;
-  results: { source: string; status: string; rows_ingested: number }[];
+  results: { source: string; status: string; rows_ingested: number; detail?: string | null }[];
 }
+
+const STATUS_BADGE: Record<string, string> = {
+  SUCCESS: "badge-ok", SKIPPED: "badge-warn", FAILED: "badge-err",
+};
 
 export default function AdminView() {
   const { t } = useTranslation();
@@ -57,10 +61,15 @@ export default function AdminView() {
       {run && (
         <div className="card">
           <h3>{t("admin.runResult")}: {run.status}</h3>
-          <ul>
+          <ul className="run-results">
             {run.results.map((r) => (
               <li key={r.source}>
-                {r.source}: <b>{r.status}</b> · {r.rows_ingested} {t("admin.rows")}
+                <span className="run-src">{r.source}</span>
+                <span className={`badge ${STATUS_BADGE[r.status] ?? "badge-warn"}`}>
+                  {r.status}
+                </span>
+                <span className="muted">{r.rows_ingested} {t("admin.rows")}</span>
+                {r.detail && <span className="run-detail">— {r.detail}</span>}
               </li>
             ))}
           </ul>

@@ -26,8 +26,9 @@
   },
   "freshness": {
     "label": "Curves as of",
-    "stale": "Stale data",
-    "staleTitle": "{{count}} curve(s) older than 45 days",
+    "stale": "Stale",
+    "staleTitle": "{{count}} curve(s) older than 45 days:",
+    "daysOld": "{{count}}d old",
     "loading": "Loading curve status…",
     "error": "Curve status unavailable"
   },

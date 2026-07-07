@@ -134,28 +134,47 @@ def _row_count(conn: sqlite3.Connection, spec: _Src) -> int:
     return conn.execute(sql, params).fetchone()[0]
 
 
-def _source_result(src: str, summary: dict, delta: int) -> dict:
+def _latest_failure_note(conn: sqlite3.Connection, curve_type: str) -> str | None:
+    """The reason the scraper logged for its most recent FAILED/VALIDATION_ERROR."""
+    row = conn.execute(
+        "SELECT status, notes FROM curve_metadata WHERE curve_type = ? AND status IN "
+        "('FAILED', 'VALIDATION_ERROR') ORDER BY ingestion_timestamp DESC, id DESC "
+        "LIMIT 1", (curve_type,)).fetchone()
+    if not row:
+        return None
+    return row[1] or row[0]
+
+
+def _source_result(conn: sqlite3.Connection, src: str, summary: dict, delta: int) -> dict:
     """Collapse a scraper summary + measured row delta into one per-source result.
 
     ``rows_ingested`` is the *actual* number of rows the step added to the table
     (a DB delta), so an idempotent re-run — where the scraper re-writes existing
     snapshots via INSERT OR IGNORE — honestly reports SKIPPED with 0 rows, while a
-    genuinely new snapshot reports its true insert count.
+    genuinely new snapshot reports its true insert count. ``detail`` explains the
+    status in plain language.
     """
     spec = SOURCES[src]
     if (_match(summary.get("failed", []), spec.id_suffix)
             or _match(summary.get("validation_error", []), spec.id_suffix)):
         # Prior good data is untouched; the scraper already logged the reason.
-        return {"source": src, "status": "FAILED", "rows_ingested": 0}
+        note = _latest_failure_note(conn, src)
+        detail = (f"Validation/fetch failed — prior snapshot kept."
+                  + (f" Reason: {note}" if note else ""))
+        return {"source": src, "status": "FAILED", "rows_ingested": 0, "detail": detail}
     if delta > 0:
         written = _match(summary.get("written", []), spec.id_suffix)
         as_of = max((w.split("/")[0] for w in written), default=None)
-        result = {"source": src, "status": "SUCCESS", "rows_ingested": delta}
+        result = {"source": src, "status": "SUCCESS", "rows_ingested": delta,
+                  "detail": f"Ingested snapshot {as_of} ({delta} rows)." if as_of
+                  else f"Ingested {delta} rows."}
         if as_of:
             result["as_of_date"] = as_of
         return result
     # No net-new rows and nothing failed -> already up to date (idempotent).
-    return {"source": src, "status": "SKIPPED", "rows_ingested": 0}
+    return {"source": src, "status": "SKIPPED", "rows_ingested": 0,
+            "detail": "Latest published snapshot is already in the database — "
+                      "nothing new to fetch."}
 
 
 def _overall_status(results: list[dict]) -> str:
@@ -217,12 +236,13 @@ def run_ingestion(
                              source_url=None, row_count=None, status="FAILED",
                              notes=f"pipeline exception: {exc}")
                 results.append({"source": src, "status": "FAILED",
-                                "rows_ingested": 0, "error": str(exc)})
+                                "rows_ingested": 0, "error": str(exc),
+                                "detail": f"Scraper raised an exception: {exc}"})
             continue
 
         for src in step_sources:
             delta = _row_count(conn, SOURCES[src]) - before[src]
-            results.append(_source_result(src, summary, delta))
+            results.append(_source_result(conn, src, summary, delta))
 
     return {"status": _overall_status(results),
             "sources": sources, "results": results}

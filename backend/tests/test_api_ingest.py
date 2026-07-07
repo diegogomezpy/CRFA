@@ -48,8 +48,9 @@ def test_trigger_full_run_returns_schema(client, monkeypatch):
     assert body["status"] == "SUCCESS"
     # response_model strips extras (as_of_date) to the declared schema
     assert body["results"][0] == {
-        "source": "sovereign_pyg_zero", "status": "SUCCESS", "rows_ingested": 3650}
-    assert set(body["results"][1]) == {"source", "status", "rows_ingested"}
+        "source": "sovereign_pyg_zero", "status": "SUCCESS", "rows_ingested": 3650,
+        "detail": None}
+    assert set(body["results"][1]) == {"source", "status", "rows_ingested", "detail"}
 
 
 def test_trigger_subset_forwards_sources(client, monkeypatch):

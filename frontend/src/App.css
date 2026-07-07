@@ -86,6 +86,54 @@
 
 .freshness.error { color: #b00020; }
 
+.stale-wrap { position: relative; }
+
+.stale-badge {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.stale-popover {
+  position: absolute;
+  top: 24px;
+  right: 0;
+  z-index: 20;
+  min-width: 300px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.stale-popover-title {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--text-h);
+  margin-bottom: 6px;
+}
+
+.stale-popover ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stale-popover li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.stale-name { font-weight: 600; color: var(--text-h); min-width: 130px; }
+.stale-age { color: #8a6d00; font-weight: 600; margin-left: auto; }
+
 .admin-link {
   font-size: 1.05rem;
   text-decoration: none;
@@ -531,6 +579,31 @@ button.link {
 .admin-table th { color: var(--text-h); }
 
 .notes-cell { max-width: 420px; }
+
+.run-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-results li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.run-src {
+  font-weight: 600;
+  color: var(--text-h);
+  min-width: 150px;
+}
+
+.run-detail { color: var(--text); font-size: 0.82rem; }
 
 /* ---------- 3D surfaces view (kept from the curve-surface explorer) ---------- */
 
