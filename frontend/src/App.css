@@ -382,6 +382,41 @@ button.link {
   font-weight: 550;
 }
 
+.time-slider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.time-slider input[type="range"] {
+  flex: 1;
+  accent-color: #2d6cdf;
+}
+
+.snap-date {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-h);
+  min-width: 110px;
+}
+
+.snap-range { font-size: 0.78rem; white-space: nowrap; }
+
+.csv-btn {
+  align-self: flex-end;
+  padding: 8px 14px;
+  border: 1px solid #2d6cdf;
+  border-radius: 8px;
+  color: #2d6cdf;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.csv-btn:hover { background: #2d6cdf14; }
+
 /* ---------- Admin ---------- */
 
 .admin-actions {

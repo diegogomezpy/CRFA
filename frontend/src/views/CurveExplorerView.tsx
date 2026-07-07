@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError, type CurveSnapshot } from "../api/client";
@@ -20,33 +20,42 @@ export default function CurveExplorerView() {
   const [type, setType] = useState("sovereign");
   const [rating, setRating] = useState("BBB");
   const [institution, setInstitution] = useState("banco");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
 
   const [snapshots, setSnapshots] = useState<CurveSnapshot[] | null>(null);
   const [selected, setSelected] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  const queryParams = useCallback((): Record<string, string> => {
+    const p: Record<string, string> = { currency, type };
+    if (type === "corporate") p.rating = rating;
+    if (type === "cda") p.institution_type = institution;
+    return p;
+  }, [currency, type, rating, institution]);
+
+  // Auto-load the full history whenever the curve selection changes; the time
+  // slider then scrubs across snapshots (no manual date typing needed).
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    const params: Record<string, string> = { currency, type };
-    if (type === "corporate") params.rating = rating;
-    if (type === "cda") params.institution_type = institution;
-    if (from) params.from_date = from;
-    if (to) params.to_date = to;
-    try {
-      const res = await api.history(params);
-      setSnapshots(res.snapshots);
-      setSelected(Math.max(0, res.snapshots.length - 1));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.error_en : t("common.error"));
-      setSnapshots(null);
-    } finally {
-      setLoading(false);
-    }
-  }
+    api.history(queryParams())
+      .then((res) => {
+        if (cancelled) return;
+        setSnapshots(res.snapshots);
+        setSelected(Math.max(0, res.snapshots.length - 1)); // latest by default
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof ApiError ? err.error_en : t("common.error"));
+        setSnapshots(null);
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [queryParams, t]);
+
+  const csvHref = "/api/curves/history?" +
+    new URLSearchParams({ ...queryParams(), format: "csv" }).toString();
 
   const snap = snapshots?.[selected];
   const series: Series[] = snap
@@ -83,33 +92,31 @@ export default function CurveExplorerView() {
             </select>
           </label>
         )}
-        <label>{t("explorer.fromDate")}
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label>{t("explorer.toDate")}
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <button className="primary" onClick={load} disabled={loading}>
-          {loading ? t("explorer.loading") : t("explorer.load")}
-        </button>
+        <a className="csv-btn" href={csvHref} download>{t("explorer.downloadCsv")}</a>
       </div>
 
+      {loading && <div className="card muted">{t("explorer.loading")}</div>}
       {error && <div className="card error-card">{error}</div>}
 
-      {snapshots && snapshots.length > 0 && (
+      {!loading && snapshots && snapshots.length > 0 && snap && (
         <div className="card">
-          <label className="snap-select">{t("chart.snapshot")}
-            <select value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
-              {snapshots.map((s, i) => (
-                <option key={s.as_of_date} value={i}>{s.as_of_date}</option>
-              ))}
-            </select>
-          </label>
+          <div className="time-slider">
+            <span className="snap-date">{snap.as_of_date}</span>
+            <input
+              type="range" min={0} max={snapshots.length - 1} value={selected}
+              onChange={(e) => setSelected(Number(e.target.value))}
+              aria-label={t("chart.snapshot")}
+            />
+            <span className="muted snap-range">
+              {snapshots[0].as_of_date} … {snapshots[snapshots.length - 1].as_of_date}
+              {" "}({snapshots.length})
+            </span>
+          </div>
           <CurveChart series={series} />
         </div>
       )}
-      {!snapshots && !error && <div className="card muted">{t("explorer.empty")}</div>}
-      {snapshots && snapshots.length === 0 && <div className="card muted">{t("chart.noData")}</div>}
+      {!loading && snapshots && snapshots.length === 0 &&
+        <div className="card muted">{t("chart.noData")}</div>}
     </div>
   );
 }

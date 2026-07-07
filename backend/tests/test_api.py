@@ -181,7 +181,8 @@ def test_curves_latest_sovereign(client):
     assert r.status_code == 200, r.text
     b = r.json()
     assert b["as_of_date"] == "2026-06-26" and b["type"] == "sovereign"
-    assert len(b["data"]) == 3650 and b["data"][0]["rate_pct"] == 7.0
+    # Daily sovereign curve is thinned for JSON display; CSV keeps full resolution.
+    assert 0 < len(b["data"]) <= 200 and b["data"][0]["rate_pct"] == 7.0
 
 
 def test_curves_latest_corporate(client):
@@ -213,6 +214,25 @@ def test_curves_history_range(client):
     snaps = r.json()["snapshots"]
     assert len(snaps) == 1 and snaps[0]["as_of_date"] == "2026-05-01"
     assert len(snaps[0]["data"]) == 39
+
+
+def test_curves_latest_csv(client):
+    r = client.get("/api/curves/latest", params={
+        "currency": "PYG", "type": "corporate", "rating": "BBB", "format": "csv"})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    lines = r.text.strip().splitlines()
+    assert lines[0] == "as_of_date,tenor_years,rate_pct"
+    assert len(lines) == 40                          # header + 39 tenors
+
+
+def test_curves_history_csv(client):
+    r = client.get("/api/curves/history", params={
+        "currency": "PYG", "type": "sovereign", "format": "csv"})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    assert r.text.startswith("as_of_date,tenor_years,rate_pct")
 
 
 def test_curves_metadata(client):

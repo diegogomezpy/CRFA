@@ -113,6 +113,7 @@
     "type": { "sovereign": "Soberana", "corporate": "Corporativa", "cda": "CDA" },
     "load": "Cargar",
     "loading": "Cargando…",
+    "downloadCsv": "⤓ Descargar CSV",
     "empty": "Seleccione parámetros y Cargar para explorar los históricos."
   },
   "admin": {

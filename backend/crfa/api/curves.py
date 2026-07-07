@@ -7,10 +7,13 @@ summary. Distinct from the /price ``chart_data``, which is the pricing view in E
 
 from __future__ import annotations
 
+import csv
+import io
 import sqlite3
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 
 from crfa import config
 from crfa.api.deps import get_conn
@@ -20,6 +23,16 @@ router = APIRouter()
 
 CurrencyQ = Literal["PYG", "USD"]
 TypeQ = Literal["sovereign", "corporate", "cda"]
+FormatQ = Literal["json", "csv"]
+
+
+def _csv_response(header: list[str], rows: list[tuple], filename: str) -> Response:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(header)
+    w.writerows(rows)
+    return Response(content=buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def _spec(type_: str, currency: str, rating: Optional[str],
@@ -50,13 +63,21 @@ def _spec(type_: str, currency: str, rating: Optional[str],
             " AND rate_nominal_pct IS NOT NULL")
 
 
-def _rows(conn, spec, as_of: str) -> list[dict]:
+def _rows(conn, spec, as_of: str, *, max_points: int | None = None) -> list[dict]:
     table, where, params, tenor_sql, value_col, null_filter = spec
     clause = (where + " AND " if where else "") + "as_of_date = ?" + null_filter
     rows = conn.execute(
         f"SELECT {tenor_sql}, {value_col} FROM {table} WHERE {clause} "
         f"ORDER BY {tenor_sql}", (*params, as_of)).fetchall()
+    # Sovereign curves are daily (up to 3,650 points); thin them for JSON display
+    # payloads (the chart needs far fewer). CSV export keeps full resolution.
+    if max_points and len(rows) > max_points:
+        step = -(-len(rows) // max_points)                    # ceil division
+        rows = [r for i, r in enumerate(rows) if i % step == 0 or i == len(rows) - 1]
     return [{"tenor_years": round(t, 4), "rate_pct": v} for t, v in rows]
+
+
+_JSON_MAX_POINTS = 200
 
 
 def _max_as_of(conn, spec, upper: str | None = None) -> str | None:
@@ -71,22 +92,32 @@ def _max_as_of(conn, spec, upper: str | None = None) -> str | None:
     return row[0] if row else None
 
 
+def _slug(currency, type_, rating, institution_type) -> str:
+    return "_".join(filter(None, [currency, type_, rating, institution_type])).lower()
+
+
 @router.get("/curves/latest")
 def curves_latest(
     currency: CurrencyQ,
     type: TypeQ,
     rating: Optional[str] = None,
     institution_type: Optional[Literal["banco", "financiera"]] = None,
+    format: FormatQ = "json",
     conn: sqlite3.Connection = Depends(get_conn),
-) -> dict:
+):
     spec = _spec(type, currency, rating, institution_type)
     as_of = _max_as_of(conn, spec)
     if as_of is None:
         raise PricingError("No curve data available for the requested parameters.",
                            "No hay datos de curva para los parámetros solicitados.",
                            code="not_found")
-    out = {"as_of_date": as_of, "currency": currency, "type": type,
-           "data": _rows(conn, spec, as_of)}
+    if format == "csv":
+        rows = [(as_of, p["tenor_years"], p["rate_pct"])
+                for p in _rows(conn, spec, as_of)]      # full resolution
+        return _csv_response(["as_of_date", "tenor_years", "rate_pct"], rows,
+                             f"{_slug(currency, type, rating, institution_type)}_{as_of}.csv")
+    data = _rows(conn, spec, as_of, max_points=_JSON_MAX_POINTS)
+    out = {"as_of_date": as_of, "currency": currency, "type": type, "data": data}
     if rating:
         out["rating"] = rating
     if institution_type:
@@ -102,8 +133,9 @@ def curves_history(
     institution_type: Optional[Literal["banco", "financiera"]] = None,
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
+    format: FormatQ = "json",
     conn: sqlite3.Connection = Depends(get_conn),
-) -> dict:
+):
     spec = _spec(type, currency, rating, institution_type)
     table, where, params, *_ = spec
     clause_parts = [where] if where else []
@@ -117,8 +149,14 @@ def curves_history(
            + (f" WHERE {clause}" if clause else "") + " ORDER BY as_of_date")
     dates = [r[0] for r in conn.execute(sql, p).fetchall()]
 
-    out = {"currency": currency, "type": type,
-           "snapshots": [{"as_of_date": d, "data": _rows(conn, spec, d)} for d in dates]}
+    if format == "csv":                                  # full resolution
+        rows = [(d, pt["tenor_years"], pt["rate_pct"])
+                for d in dates for pt in _rows(conn, spec, d)]
+        return _csv_response(["as_of_date", "tenor_years", "rate_pct"], rows,
+                             f"{_slug(currency, type, rating, institution_type)}_history.csv")
+    snapshots = [{"as_of_date": d, "data": _rows(conn, spec, d, max_points=_JSON_MAX_POINTS)}
+                 for d in dates]
+    out = {"currency": currency, "type": type, "snapshots": snapshots}
     if rating:
         out["rating"] = rating
     if institution_type:
