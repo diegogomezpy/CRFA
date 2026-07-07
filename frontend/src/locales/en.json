@@ -112,12 +112,40 @@
     "title": "Yield Curve",
     "tenor": "Tenor (years)",
     "rate": "Rate (%)",
-    "sovereign": "Sovereign",
+    "sovereign": "Sovereign (zero)",
+    "par": "Sovereign (par)",
     "corporate": "Corporate",
     "cdaCurve": "CDA curve",
     "bondPosition": "Instrument YTM",
     "snapshot": "Snapshot",
     "noData": "No curve data to display."
+  },
+  "risk": {
+    "modDuration": "Modified duration",
+    "macaulay": "Macaulay",
+    "convexity": "Convexity",
+    "dv01": "DV01",
+    "years": "yrs"
+  },
+  "py": {
+    "title": "Price / Yield Sensitivity",
+    "hint": "Actual price (curved) vs the modified-duration approximation (straight). The gap between them is convexity.",
+    "yield": "Yield (%)",
+    "price": "Price (per 100)",
+    "actual": "Actual price",
+    "durationLine": "Duration approx.",
+    "current": "Current"
+  },
+  "cf": {
+    "title": "Cash Flow Breakdown",
+    "date": "Date",
+    "years": "Years",
+    "kind": "Type",
+    "amount": "Amount",
+    "df": "DF",
+    "pv": "PV",
+    "weight": "Weight",
+    "kinds": { "coupon": "Coupon", "interest": "Interest", "principal": "Principal" }
   },
   "explorer": {
     "title": "Curve Explorer",

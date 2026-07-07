@@ -30,6 +30,12 @@ from crfa.pricing.discount import (
     sovereign_discount_curve,
 )
 from crfa.pricing.errors import PricingError
+from crfa.pricing.risk import (
+    cashflow_attribution,
+    par_yield_eay,
+    price_yield_profile,
+    risk_metrics,
+)
 from crfa.pricing.explain import ExplanationResult, build_explanation
 from crfa.pricing.spreads import (
     SpreadResult,
@@ -58,6 +64,7 @@ __all__ = [
     "bond_cashflows", "cda_cashflows", "dirty_price",
     "MONTHS_PER_PERIOD", "PERIODS_PER_YEAR", "year_fraction",
     "PricingError",
+    "cashflow_attribution", "par_yield_eay", "price_yield_profile", "risk_metrics",
     "Curve", "CurveError", "DiscountCurve", "bond_discount_curve",
     "cda_discount_curve", "continuous_to_eay", "sovereign_discount_curve",
     "SpreadResult", "bond_spreads", "credit_spread_bps", "fair_ytm",

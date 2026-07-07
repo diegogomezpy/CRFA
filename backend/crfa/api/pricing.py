@@ -31,6 +31,12 @@ from crfa.pricing.discount import (
 )
 from crfa.pricing.errors import PricingError
 from crfa.pricing.explain import build_explanation
+from crfa.pricing.risk import (
+    cashflow_attribution,
+    par_yield_eay,
+    price_yield_profile,
+    risk_metrics,
+)
 from crfa.pricing.spreads import bond_spreads, price_on_curve
 from crfa.pricing.ytm import eay_to_nominal, solve_ytm
 
@@ -78,7 +84,31 @@ class BondPosition(BaseModel):
 class ChartData(BaseModel):
     sovereign: list[ChartPoint]
     corporate: list[ChartPoint]
+    par: list[ChartPoint]               # sovereign par-yield curve (EAY)
     bond_position: BondPosition
+
+
+class RiskMetrics(BaseModel):
+    macaulay_duration: float
+    modified_duration: float
+    convexity: float
+    dv01_per_100: float
+
+
+class CashflowRow(BaseModel):
+    date: str
+    years: float
+    kind: str
+    amount: float
+    discount_factor: float
+    present_value: float
+    weight_pct: float
+
+
+class PriceYieldPoint(BaseModel):
+    yield_pct: float
+    price_per_100: float
+    duration_line_per_100: float
 
 
 class PriceResponse(BaseModel):
@@ -91,12 +121,15 @@ class PriceResponse(BaseModel):
     g_spread_bps: Optional[float]
     z_spread_bps: Optional[float]
     credit_spread_bps: Optional[float]
+    risk: RiskMetrics
     pricing_method: str
     confidence: str
     curves_used: list[CurveRef]
     explanation_en: str
     explanation_es: str
     chart_data: ChartData
+    cashflow_breakdown: list[CashflowRow]
+    price_yield_curve: list[PriceYieldPoint]
 
 
 # --- validation --------------------------------------------------------------
@@ -142,17 +175,23 @@ def _round(x: float | None, ndigits: int = 0) -> float | None:
     return None if x is None else round(x, ndigits)
 
 
-def _chart_data(dc, mat_years: float, ytm: float, instrument_type: str) -> ChartData:
+def _chart_data(dc, mat_years: float, ytm: float, instrument_type: str,
+                ppy: float) -> ChartData:
     tenors = sorted(set(_CHART_TENORS) | {round(mat_years, 4)})
     pts = lambda fn: [ChartPoint(tenor_years=t, rate_pct=round(fn(t) * 100, 4))
                       for t in tenors]
+    par: list[ChartPoint] = []
     if instrument_type == "cda":
         sovereign, corporate = [], pts(dc.zero_rate)      # deposit curve only
     elif instrument_type == "treasury":
         sovereign, corporate = pts(dc.zero_rate), []      # pure sovereign, no credit line
-    else:  # corporate bond: sovereign base + full (corporate) curve
+        par = [ChartPoint(tenor_years=t, rate_pct=round(par_yield_eay(dc.base, t, ppy) * 100, 4))
+               for t in tenors]
+    else:  # corporate bond: sovereign base + full (corporate) curve + sovereign par
         sovereign, corporate = pts(dc.base.zero_rate), pts(dc.zero_rate)
-    return ChartData(sovereign=sovereign, corporate=corporate,
+        par = [ChartPoint(tenor_years=t, rate_pct=round(par_yield_eay(dc.base, t, ppy) * 100, 4))
+               for t in tenors]
+    return ChartData(sovereign=sovereign, corporate=corporate, par=par,
                      bond_position=BondPosition(tenor_years=round(mat_years, 4),
                                                 ytm_pct=round(ytm * 100, 2)))
 
@@ -194,9 +233,14 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
         clean_100 = dirty_100 - accrued_100
 
     ytm = solve_ytm(flows, req.settlement_date, dirty)
-    nominal = eay_to_nominal(ytm, PERIODS_PER_YEAR[req.coupon_frequency])
+    ppy = PERIODS_PER_YEAR[req.coupon_frequency]
+    nominal = eay_to_nominal(ytm, ppy)
     spreads = bond_spreads(dc, flows, req.settlement_date, mat_years, ytm,
                            market_dirty=dirty if has_price else None)
+    risk = risk_metrics(flows, req.settlement_date, ytm, dirty_100)
+    breakdown = cashflow_attribution(flows, req.settlement_date, ytm, scale)
+    py_curve = price_yield_profile(flows, req.settlement_date, ytm, dirty_100, scale,
+                                   risk["modified_duration"])
 
     proxy_applies = (req.instrument_type in ("bond", "treasury")
                      and req.currency == "USD" and mat_years > USD_SOVEREIGN_MAX_YEARS)
@@ -217,7 +261,10 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
         g_spread_bps=_round(spreads.g_spread_bps),
         z_spread_bps=_round(spreads.z_spread_bps),
         credit_spread_bps=_round(spreads.credit_spread_bps),
+        risk=RiskMetrics(**risk),
         pricing_method=expl.pricing_method, confidence=expl.confidence,
         curves_used=[CurveRef(**c) for c in expl.curves_used],
         explanation_en=expl.explanation_en, explanation_es=expl.explanation_es,
-        chart_data=_chart_data(dc, mat_years, ytm, req.instrument_type))
+        chart_data=_chart_data(dc, mat_years, ytm, req.instrument_type, ppy),
+        cashflow_breakdown=[CashflowRow(**r) for r in breakdown],
+        price_yield_curve=[PriceYieldPoint(**p) for p in py_curve])

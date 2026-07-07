@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { PriceResponse } from "../api/client";
 import CurveChart, { type Series } from "./CurveChart";
+import PriceYieldChart from "./PriceYieldChart";
 
 const ddmmyyyy = (iso: string) => {
   const [y, m, d] = iso.split("-");
@@ -17,6 +18,7 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
   const { t, i18n } = useTranslation();
   const [nominal, setNominal] = useState(false);
   const [showExpl, setShowExpl] = useState(true);
+  const [showCf, setShowCf] = useState(false);
   const lang = i18n.language.startsWith("es") ? "es" : "en";
   const isCda = result.pricing_method === "CDA";
 
@@ -28,11 +30,15 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
   if (result.chart_data.sovereign.length)
     series.push({ key: "sov", name: t("chart.sovereign"), color: "#2d6cdf",
                   data: result.chart_data.sovereign });
-  series.push({
-    key: "corp", color: isCda ? "#2e7d32" : "#7b1fa2",
-    name: isCda ? t("chart.cdaCurve") : t("chart.corporate"),
-    data: result.chart_data.corporate,
-  });
+  if (result.chart_data.par.length)
+    series.push({ key: "par", name: t("chart.par"), color: "#0097a7",
+                  data: result.chart_data.par });
+  if (result.chart_data.corporate.length)
+    series.push({
+      key: "corp", color: isCda ? "#2e7d32" : "#7b1fa2",
+      name: isCda ? t("chart.cdaCurve") : t("chart.corporate"),
+      data: result.chart_data.corporate,
+    });
 
   return (
     <div className="output">
@@ -77,6 +83,15 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
             </>
           )}
 
+          <Row label={t("risk.modDuration")}>
+            {result.risk.modified_duration.toFixed(2)} <span className="muted">{t("risk.years")}</span>
+            <span className="muted"> · {t("risk.macaulay")} {result.risk.macaulay_duration.toFixed(2)}</span>
+          </Row>
+          <Row label={t("risk.convexity")}>{result.risk.convexity.toFixed(2)}</Row>
+          <Row label={t("risk.dv01")}>
+            {result.risk.dv01_per_100.toFixed(4)} <span className="muted">{t("output.per100")}</span>
+          </Row>
+
           <Row label={t("output.pricingMethod")}>
             {t(`output.method.${result.pricing_method}`)}
           </Row>
@@ -114,6 +129,60 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
       <section className="card">
         <h3>{t("chart.title")}</h3>
         <CurveChart series={series} bondPosition={result.chart_data.bond_position} />
+      </section>
+
+      <section className="card">
+        <h3>{t("py.title")}</h3>
+        <p className="muted" style={{ margin: "0 0 8px", fontSize: "0.82rem" }}>
+          {t("py.hint")}
+        </p>
+        <PriceYieldChart
+          points={result.price_yield_curve}
+          currentYieldPct={result.ytm_eay_pct}
+          currentPrice={result.dirty_price_per_100}
+        />
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h3>{t("cf.title")}</h3>
+          <button className="link" onClick={() => setShowCf((s) => !s)}>
+            {showCf ? t("output.explanationHide") : t("output.explanationShow")}
+          </button>
+        </div>
+        {showCf && (
+          <div className="cf-table-wrap">
+            <table className="cf-table">
+              <thead>
+                <tr>
+                  <th>{t("cf.date")}</th>
+                  <th>{t("cf.years")}</th>
+                  <th>{t("cf.kind")}</th>
+                  <th>{t("cf.amount")}</th>
+                  <th>{t("cf.df")}</th>
+                  <th>{t("cf.pv")}</th>
+                  <th>{t("cf.weight")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.cashflow_breakdown.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.date}</td>
+                    <td>{r.years.toFixed(2)}</td>
+                    <td>{t(`cf.kinds.${r.kind}`)}</td>
+                    <td>{r.amount.toFixed(3)}</td>
+                    <td>{r.discount_factor.toFixed(4)}</td>
+                    <td>{r.present_value.toFixed(3)}</td>
+                    <td>
+                      <span className="cf-weight-bar" style={{ width: `${Math.min(100, r.weight_pct * 2)}%` }} />
+                      {r.weight_pct.toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

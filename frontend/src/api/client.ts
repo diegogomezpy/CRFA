@@ -33,6 +33,27 @@ export interface ChartPoint {
   tenor_years: number;
   rate_pct: number;
 }
+export interface RiskMetrics {
+  macaulay_duration: number;
+  modified_duration: number;
+  convexity: number;
+  dv01_per_100: number;
+}
+export interface CashflowRow {
+  date: string;
+  years: number;
+  kind: string;
+  amount: number;
+  discount_factor: number;
+  present_value: number;
+  weight_pct: number;
+}
+export interface PriceYieldPoint {
+  yield_pct: number;
+  price_per_100: number;
+  duration_line_per_100: number;
+}
+
 export interface PriceResponse {
   ytm_eay_pct: number;
   ytm_nominal_pct: number;
@@ -43,6 +64,7 @@ export interface PriceResponse {
   g_spread_bps: number | null;
   z_spread_bps: number | null;
   credit_spread_bps: number | null;
+  risk: RiskMetrics;
   pricing_method: string;
   confidence: string;
   curves_used: CurveRef[];
@@ -51,8 +73,11 @@ export interface PriceResponse {
   chart_data: {
     sovereign: ChartPoint[];
     corporate: ChartPoint[];
+    par: ChartPoint[];
     bond_position: { tenor_years: number; ytm_pct: number };
   };
+  cashflow_breakdown: CashflowRow[];
+  price_yield_curve: PriceYieldPoint[];
 }
 
 export interface CurveMetadataRow {

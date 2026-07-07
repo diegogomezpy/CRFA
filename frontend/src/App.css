@@ -412,6 +412,45 @@ button.link {
   color: var(--text-h);
 }
 
+.cf-table-wrap {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.cf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.cf-table th, .cf-table td {
+  text-align: right;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cf-table th:first-child, .cf-table td:first-child,
+.cf-table th:nth-child(3), .cf-table td:nth-child(3) { text-align: left; }
+
+.cf-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.cf-table td:last-child { position: relative; }
+
+.cf-weight-bar {
+  display: inline-block;
+  height: 7px;
+  background: #2d6cdf44;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
 .unit-toggle {
   display: inline-flex;
   border: 1px solid var(--border);

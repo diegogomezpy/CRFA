@@ -112,12 +112,40 @@
     "title": "Curva de Rendimiento",
     "tenor": "Plazo (años)",
     "rate": "Tasa (%)",
-    "sovereign": "Soberana",
+    "sovereign": "Soberana (cupón cero)",
+    "par": "Soberana (par)",
     "corporate": "Corporativa",
     "cdaCurve": "Curva de CDA",
     "bondPosition": "TIR del instrumento",
     "snapshot": "Fecha",
     "noData": "No hay datos de curva para mostrar."
+  },
+  "risk": {
+    "modDuration": "Duración modificada",
+    "macaulay": "Macaulay",
+    "convexity": "Convexidad",
+    "dv01": "DV01",
+    "years": "años"
+  },
+  "py": {
+    "title": "Sensibilidad Precio / Rendimiento",
+    "hint": "Precio real (curvo) vs la aproximación por duración modificada (recta). La diferencia entre ambos es la convexidad.",
+    "yield": "Rendimiento (%)",
+    "price": "Precio (por 100)",
+    "actual": "Precio real",
+    "durationLine": "Aprox. por duración",
+    "current": "Actual"
+  },
+  "cf": {
+    "title": "Desglose de Flujos",
+    "date": "Fecha",
+    "years": "Años",
+    "kind": "Tipo",
+    "amount": "Monto",
+    "df": "FD",
+    "pv": "VP",
+    "weight": "Peso",
+    "kinds": { "coupon": "Cupón", "interest": "Interés", "principal": "Principal" }
   },
   "explorer": {
     "title": "Explorador de Curvas",
