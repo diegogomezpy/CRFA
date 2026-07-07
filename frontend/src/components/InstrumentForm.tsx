@@ -9,6 +9,13 @@ const RATINGS = ["AAA", "AA", "A", "BBB"];
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+// A date offset from today by whole + fractional years, ISO yyyy-mm-dd.
+function isoOffsetYears(deltaYears: number): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() + Math.round(deltaYears * 12));
+  return d.toISOString().slice(0, 10);
+}
+
 interface FormState {
   instrument_type: "bond" | "treasury" | "cda";
   issuer_name: string;
@@ -42,6 +49,40 @@ const DEFAULTS: FormState = {
   settlement_date: today(),
   clean_price: "",
 };
+
+// Common Paraguayan instrument configurations (BVA corporate bonds are modally
+// quarterly-coupon; Bonos del Tesoro are semi-annual and longer-dated; CDAs are
+// short bank deposits). Dates are set relative to today so they stay valid.
+const PRESETS: { key: string; labelKey: string; make: () => FormState }[] = [
+  {
+    key: "pyg_corp", labelKey: "form.presets.pygCorp",
+    make: () => ({ ...DEFAULTS, instrument_type: "bond", currency: "PYG", rating: "A",
+      coupon_rate_pct: "11", coupon_frequency: "quarterly", face_value: "100",
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4),
+      settlement_date: today() }),
+  },
+  {
+    key: "pyg_treasury", labelKey: "form.presets.pygTreasury",
+    make: () => ({ ...DEFAULTS, instrument_type: "treasury", currency: "PYG",
+      coupon_rate_pct: "8", coupon_frequency: "semi_annual", face_value: "100",
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(9),
+      settlement_date: today() }),
+  },
+  {
+    key: "usd_corp", labelKey: "form.presets.usdCorp",
+    make: () => ({ ...DEFAULTS, instrument_type: "bond", currency: "USD", rating: "AA",
+      coupon_rate_pct: "6.5", coupon_frequency: "semi_annual", face_value: "100",
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4),
+      settlement_date: today() }),
+  },
+  {
+    key: "pyg_cda", labelKey: "form.presets.pygCda",
+    make: () => ({ ...DEFAULTS, instrument_type: "cda", currency: "PYG",
+      issuer_type: "banco", coupon_rate_pct: "8", coupon_frequency: "quarterly",
+      face_value: "1000000", issue_date: isoOffsetYears(-0.5),
+      maturity_date: isoOffsetYears(1.5), settlement_date: today() }),
+  },
+];
 
 interface Props {
   onResult: (r: PriceResponse) => void;
@@ -81,6 +122,18 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
   return (
     <form className="form" onSubmit={submit} noValidate>
       <h2>{t("form.title")}</h2>
+
+      <div className="presets">
+        <span className="presets-label">{t("form.presets.title")}</span>
+        <div className="preset-btns">
+          {PRESETS.map((p) => (
+            <button key={p.key} type="button" className="preset-btn"
+                    onClick={() => setForm(p.make())}>
+              {t(p.labelKey)}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <label>
         {t("form.instrumentType")}

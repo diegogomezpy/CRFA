@@ -23,6 +23,10 @@ from crfa import config
 from crfa.pricing.spreads import SpreadResult
 
 _STALE_DAYS = config.STALENESS_THRESHOLD_DAYS
+_SRC = config.SOURCE_URLS
+_SOURCE_SOVEREIGN = _SRC["sovereign_pyg_zero"]   # USD sovereign is derived from it
+_SOURCE_CORPORATE = _SRC["corporate"]
+_SOURCE_CDA = _SRC["cda"]
 
 _TIER_LABEL = {
     "FULL_MODEL": ("full model", "modelo completo"),
@@ -104,6 +108,24 @@ def _staleness_caveats(as_of_dates: dict, names: dict, valuation_date: date) -> 
                        f"{_STALE_DAYS} días."),
             })
     return caveats
+
+
+def _negative_spread_caveat(rating: str, credit_bps: float) -> dict:
+    gap = abs(credit_bps)
+    return {
+        "code": "negative_credit_spread",
+        "en": (f"Caveat: at this maturity the {rating} corporate curve sits {gap:.0f} "
+               f"bps below the sovereign, so the credit spread is negative. This is a "
+               f"long-end artifact where the two independently-fit BCP curves cross "
+               f"(the sovereign rises steeply while the corporate NSS curve flattens); "
+               f"the curves are used as published, not re-fitted."),
+        "es": (f"Advertencia: a este plazo la curva corporativa {rating} está {gap:.0f} "
+               f"pb por debajo de la soberana, por lo que el spread de crédito es "
+               f"negativo. Es un artefacto del tramo largo donde las dos curvas del BCP "
+               f"—ajustadas de forma independiente— se cruzan (la soberana sube y la "
+               f"corporativa NSS se aplana); las curvas se usan como se publican, sin "
+               f"reajustar."),
+    }
 
 
 def _proxy_caveat() -> dict:
@@ -218,34 +240,43 @@ def build_explanation(*, tier: str, currency: str, ytm_eay: float, ytm_nominal: 
         body_en, body_es = _bond_explanation(currency, rating, ytm_eay, ytm_nominal,
                                              as_of_dates, spreads, has_market_price)
         curves_used = [
-            {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"]},
-            {"name": names["corporate"][0], "as_of_date": as_of_dates["corporate"]},
+            {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"],
+             "source_url": _SOURCE_SOVEREIGN},
+            {"name": names["corporate"][0], "as_of_date": as_of_dates["corporate"],
+             "source_url": _SOURCE_CORPORATE},
         ]
         if proxy_applies and as_of_dates.get("proxy"):
             aa_en, _ = _corporate_name(currency, "AA")
             curves_used.append({"name": f"{aa_en} (sovereign proxy >3y)",
-                                "as_of_date": as_of_dates["proxy"]})
+                                "as_of_date": as_of_dates["proxy"],
+                                "source_url": _SOURCE_CORPORATE})
     elif tier == "TREASURY":
         names = {"sovereign": _sovereign_name(currency)}
         body_en, body_es = _treasury_explanation(currency, ytm_eay, ytm_nominal,
                                                  as_of_dates, spreads, has_market_price)
         curves_used = [
-            {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"]}]
+            {"name": names["sovereign"][0], "as_of_date": as_of_dates["sovereign"],
+             "source_url": _SOURCE_SOVEREIGN}]
         if proxy_applies and as_of_dates.get("proxy"):
             aa_en, _ = _corporate_name(currency, "AA")
             curves_used.append({"name": f"{aa_en} (sovereign proxy >3y)",
-                                "as_of_date": as_of_dates["proxy"]})
+                                "as_of_date": as_of_dates["proxy"],
+                                "source_url": _SOURCE_CORPORATE})
     elif tier == "CDA":
         names = {"cda": _cda_name(currency, institution_type)}
         body_en, body_es = _cda_explanation(currency, institution_type, ytm_eay,
                                             ytm_nominal, as_of_dates)
-        curves_used = [{"name": names["cda"][0], "as_of_date": as_of_dates["cda"]}]
+        curves_used = [{"name": names["cda"][0], "as_of_date": as_of_dates["cda"],
+                        "source_url": _SOURCE_CDA}]
     else:
         raise ValueError(f"unknown pricing tier {tier!r}")
 
     caveats = _staleness_caveats(as_of_dates, names, valuation_date)
     if proxy_applies:
         caveats.append(_proxy_caveat())
+    if (tier == "FULL_MODEL" and spreads is not None
+            and spreads.credit_spread_bps is not None and spreads.credit_spread_bps < 0):
+        caveats.append(_negative_spread_caveat(rating, spreads.credit_spread_bps))
 
     explanation_en = " ".join([body_en, *(c["en"] for c in caveats)])
     explanation_es = " ".join([body_es, *(c["es"] for c in caveats)])

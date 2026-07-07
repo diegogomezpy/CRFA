@@ -56,6 +56,13 @@
     "submit": "Get Quote",
     "submitting": "Pricing…",
     "reset": "Reset",
+    "presets": {
+      "title": "Presets:",
+      "pygCorp": "PYG Corporate",
+      "pygTreasury": "PYG Treasury",
+      "usdCorp": "USD Corporate",
+      "pygCda": "PYG CDA (Bank)"
+    },
     "freq": {
       "annual": "Annual",
       "semi_annual": "Semi-annual",
@@ -118,6 +125,8 @@
     "load": "Load",
     "loading": "Loading…",
     "downloadCsv": "⤓ Download CSV",
+    "addToChart": "+ Pin to chart",
+    "clearOverlays": "Clear all",
     "empty": "Select parameters and Load to explore historical snapshots."
   },
   "admin": {
@@ -127,6 +136,7 @@
     "asOf": "As-of date",
     "ingested": "Last ingested",
     "status": "Status",
+    "source": "Source",
     "notes": "Notes",
     "trigger": "Run ingestion",
     "triggerAll": "Run full pipeline",

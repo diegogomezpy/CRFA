@@ -27,6 +27,7 @@ export interface PriceRequest {
 export interface CurveRef {
   name: string;
   as_of_date: string;
+  source_url?: string | null;
 }
 export interface ChartPoint {
   tenor_years: number;
@@ -56,6 +57,7 @@ export interface CurveMetadataRow {
   ingestion_timestamp: string;
   status: string;
   notes: string | null;
+  source_url?: string | null;
 }
 
 export interface CurveSnapshot {

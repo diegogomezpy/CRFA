@@ -25,6 +25,17 @@ CurrencyQ = Literal["PYG", "USD"]
 TypeQ = Literal["sovereign", "corporate", "cda"]
 FormatQ = Literal["json", "csv"]
 
+# BCP source page per curve type, so users can verify the data at the source.
+_SOURCE_BY_CURVE = {
+    "sovereign_pyg_zero": config.SOURCE_URLS["sovereign_pyg_zero"],
+    "sovereign_usd_zero": config.SOURCE_URLS["sovereign_pyg_zero"],  # derived via CIP
+    "fx_forward": config.SOURCE_URLS["fx_forward"],
+    "corporate_pyg": config.SOURCE_URLS["corporate"],
+    "corporate_usd": config.SOURCE_URLS["corporate"],
+    "cda": config.SOURCE_URLS["cda"],
+    "irm_auction": config.SOURCE_URLS["sovereign_pyg_zero"],
+}
+
 
 def _csv_response(header: list[str], rows: list[tuple], filename: str) -> Response:
     buf = io.StringIO()
@@ -179,4 +190,5 @@ def curves_metadata(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
         "  FROM curve_metadata) WHERE rn = 1 ORDER BY curve_type").fetchall()
     return {"curves": [
         {"curve_type": r[0], "as_of_date": r[1], "ingestion_timestamp": r[2],
-         "status": r[3], "notes": r[4]} for r in rows]}
+         "status": r[3], "notes": r[4],
+         "source_url": _SOURCE_BY_CURVE.get(r[0])} for r in rows]}

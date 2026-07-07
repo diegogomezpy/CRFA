@@ -74,6 +74,7 @@ export default function AdminView() {
             <th>{t("admin.asOf")}</th>
             <th>{t("admin.ingested")}</th>
             <th>{t("admin.status")}</th>
+            <th>{t("admin.source")}</th>
             <th>{t("admin.notes")}</th>
           </tr>
         </thead>
@@ -88,6 +89,11 @@ export default function AdminView() {
                   : r.status === "FAILED" ? "badge-err" : "badge-warn"}`}>
                   {r.status}
                 </span>
+              </td>
+              <td>
+                {r.source_url
+                  ? <a href={r.source_url} target="_blank" rel="noreferrer">BCP ↗</a>
+                  : "—"}
               </td>
               <td className="notes-cell">{r.notes ?? "—"}</td>
             </tr>

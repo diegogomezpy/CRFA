@@ -154,6 +154,40 @@
   color: var(--text-h);
 }
 
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.presets-label {
+  font-size: 0.76rem;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.preset-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-btn {
+  padding: 5px 11px;
+  border: 1px solid #2d6cdf;
+  border-radius: 999px;
+  background: transparent;
+  color: #2d6cdf;
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.preset-btn:hover { background: #2d6cdf14; }
+
 .form label {
   display: flex;
   flex-direction: column;
@@ -416,6 +450,44 @@ button.link {
 }
 
 .csv-btn:hover { background: #2d6cdf14; }
+
+.overlay-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border: 1.5px solid;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.chip-clear {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
 
 /* ---------- Admin ---------- */
 

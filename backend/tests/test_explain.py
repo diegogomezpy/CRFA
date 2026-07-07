@@ -115,6 +115,29 @@ def test_usd_proxy_caveat_and_curve():
     _assert_no_cross_language(r.explanation_en, r.explanation_es)
 
 
+def test_negative_credit_spread_caveat():
+    neg = SpreadResult(g_spread_bps=50.0, z_spread_bps=None, credit_spread_bps=-87.0,
+                       richness_cheapness_bps=None, assessment=None)
+    r = build_explanation(
+        tier="FULL_MODEL", currency="PYG", rating="AAA",
+        ytm_eay=0.105, ytm_nominal=0.103,
+        as_of_dates={"sovereign": "2026-06-26", "corporate": "2026-06-01"},
+        valuation_date=date(2026, 6, 30), spreads=neg, has_market_price=False)
+    codes = [c["code"] for c in r.caveats]
+    assert "negative_credit_spread" in codes
+    assert "87 bps below the sovereign" in r.explanation_en
+    assert "87 pb por debajo de la soberana" in r.explanation_es
+
+
+def test_no_negative_caveat_when_positive():
+    r = build_explanation(
+        tier="FULL_MODEL", currency="PYG", rating="BBB",
+        ytm_eay=0.13, ytm_nominal=0.127,
+        as_of_dates={"sovereign": "2026-06-26", "corporate": "2026-06-01"},
+        valuation_date=date(2026, 6, 30), spreads=_FAIR, has_market_price=False)
+    assert "negative_credit_spread" not in [c["code"] for c in r.caveats]
+
+
 def test_unknown_tier_raises():
     try:
         build_explanation(tier="MATRIX", currency="PYG", ytm_eay=0.1,

@@ -63,6 +63,7 @@ class PriceRequest(BaseModel):
 class CurveRef(BaseModel):
     name: str
     as_of_date: str
+    source_url: Optional[str] = None
 
 
 class ChartPoint(BaseModel):

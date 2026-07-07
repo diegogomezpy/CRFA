@@ -56,6 +56,13 @@
     "submit": "Obtener Cotización",
     "submitting": "Cotizando…",
     "reset": "Limpiar",
+    "presets": {
+      "title": "Plantillas:",
+      "pygCorp": "Corporativo PYG",
+      "pygTreasury": "Tesorería PYG",
+      "usdCorp": "Corporativo USD",
+      "pygCda": "CDA PYG (Banco)"
+    },
     "freq": {
       "annual": "Anual",
       "semi_annual": "Semestral",
@@ -118,6 +125,8 @@
     "load": "Cargar",
     "loading": "Cargando…",
     "downloadCsv": "⤓ Descargar CSV",
+    "addToChart": "+ Fijar en el gráfico",
+    "clearOverlays": "Limpiar todo",
     "empty": "Seleccione parámetros y Cargar para explorar los históricos."
   },
   "admin": {
@@ -127,6 +136,7 @@
     "asOf": "Fecha de datos",
     "ingested": "Última ingesta",
     "status": "Estado",
+    "source": "Fuente",
     "notes": "Notas",
     "trigger": "Ejecutar ingesta",
     "triggerAll": "Ejecutar pipeline completo",

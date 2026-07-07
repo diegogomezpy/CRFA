@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError, type CurveSnapshot } from "../api/client";
+import { api, ApiError, type ChartPoint, type CurveSnapshot } from "../api/client";
 import CurveChart, { type Series } from "../components/CurveChart";
 
 const TYPES = ["sovereign", "corporate", "cda"];
 const RATINGS = ["AAA", "AA", "A", "BBB"];
+const PALETTE = ["#7b1fa2", "#2e7d32", "#e0674f", "#f0b400", "#0097a7", "#c2185b",
+                 "#5d4037", "#455a64"];
 
 // Sovereign curves are daily (up to 3650 points) — thin them for a readable line.
 function thin<T>(arr: T[], max = 150): T[] {
   if (arr.length <= max) return arr;
   const step = Math.ceil(arr.length / max);
   return arr.filter((_, i) => i % step === 0);
+}
+
+interface Overlay {
+  id: string;
+  label: string;
+  color: string;
+  data: ChartPoint[];
 }
 
 export default function CurveExplorerView() {
@@ -23,6 +32,7 @@ export default function CurveExplorerView() {
 
   const [snapshots, setSnapshots] = useState<CurveSnapshot[] | null>(null);
   const [selected, setSelected] = useState(0);
+  const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,8 +43,6 @@ export default function CurveExplorerView() {
     return p;
   }, [currency, type, rating, institution]);
 
-  // Auto-load the full history whenever the curve selection changes; the time
-  // slider then scrubs across snapshots (no manual date typing needed).
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -43,7 +51,7 @@ export default function CurveExplorerView() {
       .then((res) => {
         if (cancelled) return;
         setSnapshots(res.snapshots);
-        setSelected(Math.max(0, res.snapshots.length - 1)); // latest by default
+        setSelected(Math.max(0, res.snapshots.length - 1));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -54,14 +62,31 @@ export default function CurveExplorerView() {
     return () => { cancelled = true; };
   }, [queryParams, t]);
 
+  const activeLabel = () => {
+    const base = type === "corporate" ? `${currency} ${rating}`
+      : type === "cda" ? `${currency} CDA ${institution}` : `${currency} ${t("explorer.type.sovereign")}`;
+    return snap ? `${base} @ ${snap.as_of_date}` : base;
+  };
+
+  const snap = snapshots?.[selected];
+
+  const pinCurrent = () => {
+    if (!snap) return;
+    setOverlays((prev) => [...prev, {
+      id: `${activeLabel()}-${Date.now()}`,
+      label: activeLabel(),
+      color: PALETTE[prev.length % PALETTE.length],
+      data: snap.data,
+    }]);
+  };
+
   const csvHref = "/api/curves/history?" +
     new URLSearchParams({ ...queryParams(), format: "csv" }).toString();
 
-  const snap = snapshots?.[selected];
-  const series: Series[] = snap
-    ? [{ key: "curve", name: t(`explorer.type.${type}`), color: "#2d6cdf",
-         data: thin(snap.data) }]
-    : [];
+  const series: Series[] = [
+    ...overlays.map((o) => ({ key: o.id, name: o.label, color: o.color, data: thin(o.data) })),
+    ...(snap ? [{ key: "active", name: activeLabel(), color: "#2d6cdf", data: thin(snap.data) }] : []),
+  ];
 
   return (
     <div className="explorer">
@@ -92,8 +117,25 @@ export default function CurveExplorerView() {
             </select>
           </label>
         )}
+        <button className="primary" onClick={pinCurrent} disabled={!snap}>
+          {t("explorer.addToChart")}
+        </button>
         <a className="csv-btn" href={csvHref} download>{t("explorer.downloadCsv")}</a>
       </div>
+
+      {overlays.length > 0 && (
+        <div className="overlay-chips">
+          {overlays.map((o) => (
+            <span key={o.id} className="chip" style={{ borderColor: o.color, color: o.color }}>
+              {o.label}
+              <button onClick={() => setOverlays((p) => p.filter((x) => x.id !== o.id))}>×</button>
+            </span>
+          ))}
+          <button className="chip-clear" onClick={() => setOverlays([])}>
+            {t("explorer.clearOverlays")}
+          </button>
+        </div>
+      )}
 
       {loading && <div className="card muted">{t("explorer.loading")}</div>}
       {error && <div className="card error-card">{error}</div>}

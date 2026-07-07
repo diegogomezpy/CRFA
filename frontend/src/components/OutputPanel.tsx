@@ -78,7 +78,12 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
           <Row label={t("output.dataSources")}>
             <ul className="sources">
               {result.curves_used.map((c) => (
-                <li key={c.name}>{c.name} <span className="muted">({ddmmyyyy(c.as_of_date)})</span></li>
+                <li key={c.name}>
+                  {c.source_url
+                    ? <a href={c.source_url} target="_blank" rel="noreferrer">{c.name} ↗</a>
+                    : c.name}
+                  {" "}<span className="muted">({ddmmyyyy(c.as_of_date)})</span>
+                </li>
               ))}
             </ul>
           </Row>
