@@ -129,6 +129,9 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
       <section className="card">
         <h3>{t("chart.title")}</h3>
         <CurveChart series={series} bondPosition={result.chart_data.bond_position} />
+        {result.chart_data.par.length > 0 && (
+          <p className="muted chart-note">{t("chart.parZeroNote")}</p>
+        )}
       </section>
 
       <section className="card">

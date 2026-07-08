@@ -485,6 +485,12 @@ button.link {
   line-height: 1.55;
 }
 
+.chart-note {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
 .muted { color: var(--text); }
 
 /* ---------- Explorer ---------- */

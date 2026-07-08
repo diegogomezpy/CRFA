@@ -50,10 +50,12 @@
     "dayCount": "Day count convention",
     "businessDay": "Business day convention",
     "issueDate": "Issue date",
+    "term": "Term (years)",
+    "termHint": "Links issue & maturity — set any two, the third auto-fills",
     "maturityDate": "Maturity date",
     "settlementDate": "Settlement date",
     "cleanPrice": "Clean price (optional)",
-    "cleanPriceHint": "Leave blank for curve-implied fair value YTM",
+    "cleanPriceHint": "Optional market/quoted price per 100. Enter it to get the market-implied YTM and Z-spread (rich/cheap vs the curve); leave blank for the curve-implied fair value.",
     "submit": "Get Quote",
     "submitting": "Pricing…",
     "reset": "Reset",
@@ -118,7 +120,8 @@
     "cdaCurve": "CDA curve",
     "bondPosition": "Instrument YTM",
     "snapshot": "Snapshot",
-    "noData": "No curve data to display."
+    "noData": "No curve data to display.",
+    "parZeroNote": "Zero = the rate to discount a single payment at each tenor. Par = the yield of a coupon bond trading at par — the like-for-like reference for this bond's YTM, which is why the YTM dot sits on the par line, not the (higher) zero line."
   },
   "risk": {
     "modDuration": "Modified duration",

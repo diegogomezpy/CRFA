@@ -16,6 +16,21 @@ function isoOffsetYears(deltaYears: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function addMonthsIso(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d));
+  base.setUTCMonth(base.getUTCMonth() + months);
+  return base.toISOString().slice(0, 10);
+}
+
+function yearsBetweenIso(a: string, b: string): number {
+  const da = Date.parse(a + "T00:00:00Z");
+  const db = Date.parse(b + "T00:00:00Z");
+  return (db - da) / (365.25 * 86_400_000);
+}
+
+const fmtTerm = (years: number) => (Math.round(years * 100) / 100).toString();
+
 interface FormState {
   instrument_type: "bond" | "treasury" | "cda";
   issuer_name: string;
@@ -29,6 +44,7 @@ interface FormState {
   business_day_convention: string;
   issue_date: string;
   maturity_date: string;
+  term_years: string;
   settlement_date: string;
   clean_price: string;
 }
@@ -46,6 +62,7 @@ const DEFAULTS: FormState = {
   business_day_convention: "next",
   issue_date: "",
   maturity_date: "",
+  term_years: "",
   settlement_date: today(),
   clean_price: "",
 };
@@ -58,21 +75,21 @@ const PRESETS: { key: string; labelKey: string; make: () => FormState }[] = [
     key: "pyg_corp", labelKey: "form.presets.pygCorp",
     make: () => ({ ...DEFAULTS, instrument_type: "bond", currency: "PYG", rating: "A",
       coupon_rate_pct: "11", coupon_frequency: "quarterly", face_value: "100",
-      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4),
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4), term_years: "5",
       settlement_date: today() }),
   },
   {
     key: "pyg_treasury", labelKey: "form.presets.pygTreasury",
     make: () => ({ ...DEFAULTS, instrument_type: "treasury", currency: "PYG",
       coupon_rate_pct: "8", coupon_frequency: "semi_annual", face_value: "100",
-      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(9),
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(9), term_years: "10",
       settlement_date: today() }),
   },
   {
     key: "usd_corp", labelKey: "form.presets.usdCorp",
     make: () => ({ ...DEFAULTS, instrument_type: "bond", currency: "USD", rating: "AA",
       coupon_rate_pct: "6.5", coupon_frequency: "semi_annual", face_value: "100",
-      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4),
+      issue_date: isoOffsetYears(-1), maturity_date: isoOffsetYears(4), term_years: "5",
       settlement_date: today() }),
   },
   {
@@ -80,7 +97,7 @@ const PRESETS: { key: string; labelKey: string; make: () => FormState }[] = [
     make: () => ({ ...DEFAULTS, instrument_type: "cda", currency: "PYG",
       issuer_type: "banco", coupon_rate_pct: "8", coupon_frequency: "quarterly",
       face_value: "1000000", issue_date: isoOffsetYears(-0.5),
-      maturity_date: isoOffsetYears(1.5), settlement_date: today() }),
+      maturity_date: isoOffsetYears(1.5), term_years: "2", settlement_date: today() }),
   },
 ];
 
@@ -99,6 +116,28 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
 
   const set = (k: keyof FormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Issue date, maturity date and term are linked: editing any two updates the
+  // third (issue + term -> maturity; maturity + term -> issue; issue + maturity
+  // -> term). Whichever field you didn't just touch is recomputed.
+  const setIssue = (v: string) => setForm((f) => {
+    const n = Number(f.term_years);
+    if (v && f.term_years && n > 0) return { ...f, issue_date: v, maturity_date: addMonthsIso(v, Math.round(n * 12)) };
+    if (v && f.maturity_date) return { ...f, issue_date: v, term_years: fmtTerm(yearsBetweenIso(v, f.maturity_date)) };
+    return { ...f, issue_date: v };
+  });
+  const setMaturity = (v: string) => setForm((f) => {
+    const n = Number(f.term_years);
+    if (v && f.issue_date) return { ...f, maturity_date: v, term_years: fmtTerm(yearsBetweenIso(f.issue_date, v)) };
+    if (v && f.term_years && n > 0) return { ...f, maturity_date: v, issue_date: addMonthsIso(v, -Math.round(n * 12)) };
+    return { ...f, maturity_date: v };
+  });
+  const setTerm = (v: string) => setForm((f) => {
+    const n = Number(v);
+    if (v && n > 0 && f.issue_date) return { ...f, term_years: v, maturity_date: addMonthsIso(f.issue_date, Math.round(n * 12)) };
+    if (v && n > 0 && f.maturity_date) return { ...f, term_years: v, issue_date: addMonthsIso(f.maturity_date, -Math.round(n * 12)) };
+    return { ...f, term_years: v };
+  });
+
   const errors = useMemo(() => validate(form), [form]);
   const isValid = Object.keys(errors).length === 0;
 
@@ -110,7 +149,7 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
     try {
       const res = await api.price(toRequest(form));
       onResult(res);
-      setForm({ ...DEFAULTS, settlement_date: today() }); // reset on submission
+      // Keep the inputs so the trader can tweak and re-quote quickly.
     } catch (err) {
       onError(err instanceof ApiError ? err.localized(i18n.language) : t("common.error"));
     } finally {
@@ -213,12 +252,17 @@ export default function InstrumentForm({ onResult, onError, onLoading }: Props) 
 
       <label>
         {t("form.issueDate")}
-        <input type="date" value={form.issue_date} onChange={(e) => set("issue_date", e.target.value)} />
+        <input type="date" value={form.issue_date} onChange={(e) => setIssue(e.target.value)} />
       </label>
+
+      <Field label={t("form.term")} hint={t("form.termHint")}>
+        <input type="number" step="any" min="0" value={form.term_years}
+               onChange={(e) => setTerm(e.target.value)} />
+      </Field>
 
       <Field label={t("form.maturityDate")} error={errors.maturity_date && t(errors.maturity_date)}>
         <input type="date" value={form.maturity_date}
-               onChange={(e) => set("maturity_date", e.target.value)} />
+               onChange={(e) => setMaturity(e.target.value)} />
       </Field>
 
       <label>

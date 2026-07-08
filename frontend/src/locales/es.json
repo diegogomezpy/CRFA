@@ -50,10 +50,12 @@
     "dayCount": "Convención de conteo de días",
     "businessDay": "Convención de día hábil",
     "issueDate": "Fecha de emisión",
+    "term": "Plazo (años)",
+    "termHint": "Vincula emisión y vencimiento — complete dos y el tercero se calcula",
     "maturityDate": "Fecha de vencimiento",
     "settlementDate": "Fecha de liquidación",
     "cleanPrice": "Precio limpio (opcional)",
-    "cleanPriceHint": "Dejar en blanco para la TIR de valor razonable implícita en la curva",
+    "cleanPriceHint": "Precio de mercado/cotizado por 100 (opcional). Ingréselo para obtener la TIR implícita de mercado y el Z-spread (caro/barato vs la curva); déjelo en blanco para el valor razonable implícito en la curva.",
     "submit": "Obtener Cotización",
     "submitting": "Cotizando…",
     "reset": "Limpiar",
@@ -118,7 +120,8 @@
     "cdaCurve": "Curva de CDA",
     "bondPosition": "TIR del instrumento",
     "snapshot": "Fecha",
-    "noData": "No hay datos de curva para mostrar."
+    "noData": "No hay datos de curva para mostrar.",
+    "parZeroNote": "Cupón cero = la tasa para descontar un único pago a cada plazo. Par = el rendimiento de un bono con cupón que cotiza a la par — la referencia comparable para la TIR de este bono, por eso el punto de TIR queda sobre la línea par y no sobre la de cupón cero (más alta)."
   },
   "risk": {
     "modDuration": "Duración modificada",
