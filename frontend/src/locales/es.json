@@ -24,20 +24,33 @@
       "curvature": "Curvatura (mariposa)",
       "spread": "Spread (curva A − curva B)",
       "forward": "Forward implícito",
-      "percentiles": "Bandas de percentiles"
+      "percentiles": "Bandas de percentiles",
+      "heatmap": "Mapa de calor (plazo × tiempo)",
+      "correlation": "Matriz de correlación",
+      "curvediff": "Diferencia de curvas (dos fechas)"
     },
     "band95": "pct 5–95",
     "band50": "pct 25–75",
     "median": "Mediana",
     "latest": "Actual",
+    "save": "Guardar consulta",
+    "saveName": "Nombre de la consulta:",
+    "dateA": "Fecha A",
+    "dateB": "Fecha B",
+    "deltaBps": "Δ (pb)",
+    "pickTwoDates": "Seleccione dos fechas para comparar.",
     "bandsHint": "La curva de hoy (rojo) contra su rango histórico. Sombreado = percentiles 5–95 y 25–75; punteado = mediana.",
+    "heatmapHint": "Cada curva mensual como una franja de color — filas son plazos, columnas son fechas. Más cálido = tasa más alta.",
+    "correlationHint": "Cómo co-varían los cambios mensuales de tasa entre plazos ({{count}} cambios). Azul = se mueven juntos, rojo = se mueven opuestos.",
     "presets": {
       "slope": "Pendiente 2s10s PYG",
       "level5": "Soberana PYG 5a",
       "credit": "Spread crédito BBB (5a)",
       "ratingSpread": "BBB–AAA (5a)",
       "forward": "Forward 1a1a PYG",
-      "bands": "Bandas soberana PYG"
+      "bands": "Bandas soberana PYG",
+      "heatmap": "Mapa de calor PYG",
+      "correlation": "Correlaciones PYG"
     }
   },
   "surfaces": {

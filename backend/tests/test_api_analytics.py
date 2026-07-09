@@ -88,6 +88,32 @@ def test_series_csv(client):
     assert r.text.splitlines()[0] == "as_of_date,value"
 
 
+def test_heatmap(client):
+    r = client.get("/api/analytics/heatmap", params={"currency": "PYG", "type": "sovereign"})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert len(b["dates"]) == 3 and len(b["tenors"]) >= 10
+    assert len(b["z"]) == 3 and len(b["z"][0]) == len(b["tenors"])
+    assert b["min"] is not None and b["max"] > b["min"]
+
+
+def test_correlation(client):
+    # Seed enough sovereign snapshots via the fixture (3) is < 4 -> insufficient.
+    r = client.get("/api/analytics/correlation", params={"currency": "PYG", "type": "sovereign"})
+    assert r.status_code == 422           # only 3 snapshots -> < 4 changes
+    assert "error_en" in r.json()
+
+
+def test_curve_diff(client):
+    r = client.get("/api/analytics/curve-diff", params={
+        "currency": "PYG", "type": "sovereign", "date_a": "2026-04-24", "date_b": "2026-06-26"})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["date_a"] == "2026-04-24" and b["date_b"] == "2026-06-26"
+    # June is +2% vs April everywhere in the seed -> delta ~ +200 bps.
+    assert all(p["delta_bps"] == pytest.approx(200.0, abs=1.0) for p in b["points"])
+
+
 def test_percentiles(client):
     r = client.get("/api/analytics/percentiles", params={
         "currency": "PYG", "type": "sovereign"})

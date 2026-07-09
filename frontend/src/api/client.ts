@@ -147,7 +147,34 @@ export const api = {
 
   analyticsPercentiles: (params: Record<string, string>) =>
     request<PercentileResult>("/api/analytics/percentiles?" + new URLSearchParams(params).toString()),
+
+  analyticsHeatmap: (params: Record<string, string>) =>
+    request<HeatmapResult>("/api/analytics/heatmap?" + new URLSearchParams(params).toString()),
+
+  analyticsCorrelation: (params: Record<string, string>) =>
+    request<CorrelationResult>("/api/analytics/correlation?" + new URLSearchParams(params).toString()),
+
+  analyticsCurveDiff: (params: Record<string, string>) =>
+    request<CurveDiffResult>("/api/analytics/curve-diff?" + new URLSearchParams(params).toString()),
 };
+
+export interface HeatmapResult {
+  dates: string[];
+  tenors: number[];
+  z: (number | null)[][];
+  min: number | null;
+  max: number | null;
+}
+export interface CorrelationResult {
+  tenors: number[];
+  n_changes: number;
+  matrix: (number | null)[][];
+}
+export interface CurveDiffResult {
+  date_a: string;
+  date_b: string;
+  points: { tenor: number; a: number; b: number; delta_bps: number }[];
+}
 
 export interface SeriesResult {
   metric: string;

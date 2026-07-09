@@ -1,30 +1,37 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, CartesianGrid, ComposedChart, Legend, Line, LineChart,
+  ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 
-import { api, ApiError, type PercentileBand, type SeriesResult } from "../api/client";
+import {
+  api, ApiError, type CorrelationResult, type CurveDiffResult,
+  type HeatmapResult, type PercentileBand, type SeriesResult,
+} from "../api/client";
+import HeatmapGrid from "../components/HeatmapGrid";
 import PercentileBandChart from "../components/PercentileBandChart";
 
-const METRICS = ["level", "slope", "curvature", "spread", "forward", "percentiles"];
+const METRICS = ["level", "slope", "curvature", "spread", "forward",
+                 "percentiles", "heatmap", "correlation", "curvediff"];
+const SERIES = ["level", "slope", "curvature", "spread", "forward"];
 const RATINGS = ["AAA", "AA", "A", "BBB"];
 const TYPES = ["sovereign", "corporate", "cda"];
+const SAVED_KEY = "crfa_saved_queries";
 
 interface Q {
   metric: string;
   currency: string; type: string; rating: string; institution: string;
   tenor: string; tenor2: string; tenor_mid: string;
-  // secondary curve (spread)
   currency2: string; type2: string; rating2: string; institution2: string;
-  from: string; to: string;
+  from: string; to: string; date_a: string; date_b: string;
 }
 
 const DEFAULT_Q: Q = {
   metric: "level", currency: "PYG", type: "sovereign", rating: "BBB", institution: "banco",
   tenor: "5", tenor2: "10", tenor_mid: "5",
   currency2: "PYG", type2: "sovereign", rating2: "AAA", institution2: "banco",
-  from: "", to: "",
+  from: "", to: "", date_a: "", date_b: "",
 };
 
 const PRESETS: { key: string; labelKey: string; q: Partial<Q> }[] = [
@@ -34,6 +41,8 @@ const PRESETS: { key: string; labelKey: string; q: Partial<Q> }[] = [
   { key: "ratingsp", labelKey: "an.presets.ratingSpread", q: { metric: "spread", type: "corporate", rating: "BBB", tenor: "5", type2: "corporate", rating2: "AAA" } },
   { key: "fwd", labelKey: "an.presets.forward", q: { metric: "forward", type: "sovereign", tenor: "1", tenor2: "2" } },
   { key: "bands", labelKey: "an.presets.bands", q: { metric: "percentiles", type: "sovereign" } },
+  { key: "heat", labelKey: "an.presets.heatmap", q: { metric: "heatmap", type: "sovereign" } },
+  { key: "corr", labelKey: "an.presets.correlation", q: { metric: "correlation", type: "sovereign", from: "2020-01-01" } },
 ];
 
 export default function AnalyticsView() {
@@ -41,12 +50,18 @@ export default function AnalyticsView() {
   const [q, setQ] = useState<Q>(DEFAULT_Q);
   const [series, setSeries] = useState<SeriesResult | null>(null);
   const [bands, setBands] = useState<PercentileBand[] | null>(null);
+  const [heat, setHeat] = useState<HeatmapResult | null>(null);
+  const [corr, setCorr] = useState<CorrelationResult | null>(null);
+  const [diff, setDiff] = useState<CurveDiffResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ name: string; q: Q }[]>(
+    () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); } catch { return []; } });
 
   const set = (k: keyof Q, v: string) => setQ((s) => ({ ...s, [k]: v }));
-  const isPct = q.metric === "percentiles";
-  const isSpread = q.metric === "spread";
+  const m = q.metric;
+  const isSeries = SERIES.includes(m);
+  const isSpread = m === "spread";
 
   const curveParams = useCallback((prefix: "" | "2") => {
     const cur = prefix === "2" ? q.currency2 : q.currency;
@@ -59,39 +74,47 @@ export default function AnalyticsView() {
     return p;
   }, [q]);
 
-  const csvHref = () => {
-    const p: Record<string, string> = {
-      metric: q.metric, ...curveParams(""), tenor: q.tenor, format: "csv",
-    };
-    if (["slope", "curvature", "forward"].includes(q.metric)) p.tenor2 = q.tenor2;
-    if (q.metric === "curvature") p.tenor_mid = q.tenor_mid;
-    if (isSpread) Object.assign(p, curveParams("2"));
-    if (q.from) p.from_date = q.from;
-    if (q.to) p.to_date = q.to;
-    return "/api/analytics/series?" + new URLSearchParams(p).toString();
-  };
-
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null);
     const range: Record<string, string> = {};
     if (q.from) range.from_date = q.from;
     if (q.to) range.to_date = q.to;
+    const reset = () => { setSeries(null); setBands(null); setHeat(null); setCorr(null); setDiff(null); };
 
-    const run = isPct
-      ? api.analyticsPercentiles({ ...curveParams(""), ...range })
-          .then((r) => { if (!cancelled) { setBands(r.bands); setSeries(null); } })
-      : api.analyticsSeries({
-          metric: q.metric, ...curveParams(""), tenor: q.tenor,
-          ...(["slope", "curvature", "forward"].includes(q.metric) ? { tenor2: q.tenor2 } : {}),
-          ...(q.metric === "curvature" ? { tenor_mid: q.tenor_mid } : {}),
-          ...(isSpread ? curveParams("2") : {}), ...range,
-        }).then((r) => { if (!cancelled) { setSeries(r); setBands(null); } });
+    let run: Promise<void>;
+    if (m === "percentiles")
+      run = api.analyticsPercentiles({ ...curveParams(""), ...range }).then((r) => { if (!cancelled) { reset(); setBands(r.bands); } });
+    else if (m === "heatmap")
+      run = api.analyticsHeatmap({ ...curveParams(""), ...range }).then((r) => { if (!cancelled) { reset(); setHeat(r); } });
+    else if (m === "correlation")
+      run = api.analyticsCorrelation({ ...curveParams(""), ...range }).then((r) => { if (!cancelled) { reset(); setCorr(r); } });
+    else if (m === "curvediff") {
+      if (!q.date_a || !q.date_b) { setLoading(false); return; }
+      run = api.analyticsCurveDiff({ ...curveParams(""), date_a: q.date_a, date_b: q.date_b }).then((r) => { if (!cancelled) { reset(); setDiff(r); } });
+    } else
+      run = api.analyticsSeries({
+        metric: m, ...curveParams(""), tenor: q.tenor,
+        ...(["slope", "curvature", "forward"].includes(m) ? { tenor2: q.tenor2 } : {}),
+        ...(m === "curvature" ? { tenor_mid: q.tenor_mid } : {}),
+        ...(isSpread ? curveParams("2") : {}), ...range,
+      }).then((r) => { if (!cancelled) { reset(); setSeries(r); } });
 
     run.catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.error_en : t("common.error")); })
        .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [q, curveParams, isPct, isSpread, t]);
+  }, [q, curveParams, m, isSpread, t]);
+
+  const saveQuery = () => {
+    const name = prompt(t("an.saveName"));
+    if (!name) return;
+    const next = [...saved.filter((s) => s.name !== name), { name, q }];
+    setSaved(next); localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  };
+  const deleteSaved = (name: string) => {
+    const next = saved.filter((s) => s.name !== name);
+    setSaved(next); localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  };
 
   const CurveControls = ({ p }: { p: "" | "2" }) => {
     const ty = p === "2" ? q.type2 : q.type;
@@ -133,38 +156,60 @@ export default function AnalyticsView() {
     <div className="explorer">
       <h2>{t("an.title")}</h2>
 
-      <div className="preset-btns" style={{ marginBottom: 14 }}>
+      <div className="preset-btns" style={{ marginBottom: 10 }}>
         {PRESETS.map((p) => (
-          <button key={p.key} className="preset-btn"
-                  onClick={() => setQ({ ...DEFAULT_Q, ...p.q })}>
+          <button key={p.key} className="preset-btn" onClick={() => setQ({ ...DEFAULT_Q, ...p.q })}>
             {t(p.labelKey)}
           </button>
         ))}
       </div>
 
+      {(saved.length > 0 || true) && (
+        <div className="overlay-chips" style={{ marginBottom: 12 }}>
+          <button className="preset-btn" onClick={saveQuery}>★ {t("an.save")}</button>
+          {saved.map((s) => (
+            <span key={s.name} className="chip" style={{ borderColor: "#7b8794", color: "var(--text-h)" }}>
+              <button style={{ padding: 0 }} onClick={() => setQ(s.q)}>{s.name}</button>
+              <button onClick={() => deleteSaved(s.name)}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="explorer-controls">
         <label>{t("an.metric")}
-          <select value={q.metric} onChange={(e) => set("metric", e.target.value)}>
-            {METRICS.map((m) => <option key={m} value={m}>{t(`an.metrics.${m}`)}</option>)}
+          <select value={m} onChange={(e) => set("metric", e.target.value)}>
+            {METRICS.map((x) => <option key={x} value={x}>{t(`an.metrics.${x}`)}</option>)}
           </select>
         </label>
         <CurveControls p="" />
-        {!isPct && <label>{isSpread ? t("an.tenor") : t("an.tenor")}
+        {isSeries && <label>{t("an.tenor")}
           <input type="number" step="any" value={q.tenor} onChange={(e) => set("tenor", e.target.value)} />
         </label>}
-        {q.metric === "curvature" && <label>{t("an.tenorMid")}
+        {m === "curvature" && <label>{t("an.tenorMid")}
           <input type="number" step="any" value={q.tenor_mid} onChange={(e) => set("tenor_mid", e.target.value)} />
         </label>}
-        {["slope", "curvature", "forward"].includes(q.metric) && <label>{t("an.tenor2")}
+        {["slope", "curvature", "forward"].includes(m) && <label>{t("an.tenor2")}
           <input type="number" step="any" value={q.tenor2} onChange={(e) => set("tenor2", e.target.value)} />
         </label>}
-        <label>{t("explorer.fromDate")}
-          <input type="date" value={q.from} onChange={(e) => set("from", e.target.value)} />
-        </label>
-        <label>{t("explorer.toDate")}
-          <input type="date" value={q.to} onChange={(e) => set("to", e.target.value)} />
-        </label>
-        {!isPct && <a className="csv-btn" href={csvHref()} download>{t("explorer.downloadCsv")}</a>}
+        {m === "curvediff" ? (
+          <>
+            <label>{t("an.dateA")}<input type="date" value={q.date_a} onChange={(e) => set("date_a", e.target.value)} /></label>
+            <label>{t("an.dateB")}<input type="date" value={q.date_b} onChange={(e) => set("date_b", e.target.value)} /></label>
+          </>
+        ) : (
+          <>
+            <label>{t("explorer.fromDate")}<input type="date" value={q.from} onChange={(e) => set("from", e.target.value)} /></label>
+            <label>{t("explorer.toDate")}<input type="date" value={q.to} onChange={(e) => set("to", e.target.value)} /></label>
+          </>
+        )}
+        {isSeries && <a className="csv-btn" href={"/api/analytics/series?" + new URLSearchParams({
+          metric: m, ...curveParams(""), tenor: q.tenor,
+          ...(["slope", "curvature", "forward"].includes(m) ? { tenor2: q.tenor2 } : {}),
+          ...(m === "curvature" ? { tenor_mid: q.tenor_mid } : {}),
+          ...(isSpread ? curveParams("2") : {}),
+          ...(q.from ? { from_date: q.from } : {}), ...(q.to ? { to_date: q.to } : {}), format: "csv",
+        }).toString()} download>{t("explorer.downloadCsv")}</a>}
       </div>
 
       {isSpread && (
@@ -177,16 +222,9 @@ export default function AnalyticsView() {
       {loading && <div className="card muted">{t("explorer.loading")}</div>}
       {error && <div className="card error-card">{error}</div>}
 
-      {!loading && !error && isPct && bands && (
+      {!loading && !error && series && (
         <div className="card">
-          <p className="muted" style={{ margin: "0 0 8px", fontSize: "0.82rem" }}>{t("an.bandsHint")}</p>
-          <PercentileBandChart bands={bands} />
-        </div>
-      )}
-
-      {!loading && !error && !isPct && series && (
-        <div className="card">
-          <h3>{t(`an.metrics.${q.metric}`)} ({series.unit}) · {series.points.length} {t("an.points")}</h3>
+          <h3>{t(`an.metrics.${m}`)} ({series.unit}) · {series.points.length} {t("an.points")}</h3>
           {series.points.length === 0 ? <p className="muted">{t("chart.noData")}</p> : (
             <ResponsiveContainer width="100%" height={360}>
               <LineChart data={series.points} margin={{ top: 8, right: 24, bottom: 24, left: 8 }}>
@@ -194,12 +232,68 @@ export default function AnalyticsView() {
                 <XAxis dataKey="as_of_date" tick={{ fontSize: 11 }} minTickGap={40} />
                 <YAxis domain={["auto", "auto"]} tickFormatter={(v) => Number(v).toFixed(1)}
                        label={{ value: series.unit, angle: -90, position: "insideLeft" }} />
-                <Tooltip formatter={(v) => [`${Number(v).toFixed(2)} ${series.unit}`, t(`an.metrics.${q.metric}`)]} />
+                <Tooltip formatter={(v) => [`${Number(v).toFixed(2)} ${series.unit}`, t(`an.metrics.${m}`)]} />
                 <Line dataKey="value" stroke="#2d6cdf" strokeWidth={2} dot={false} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
+      )}
+
+      {!loading && !error && bands && (
+        <div className="card">
+          <p className="muted chart-note" style={{ marginTop: 0 }}>{t("an.bandsHint")}</p>
+          <PercentileBandChart bands={bands} />
+        </div>
+      )}
+
+      {!loading && !error && heat && (
+        <div className="card">
+          <p className="muted chart-note" style={{ marginTop: 0 }}>{t("an.heatmapHint")}</p>
+          <HeatmapGrid kind="sequential" unit="%"
+            rowLabels={heat.tenors.map((x) => `${x}y`)}
+            colLabels={heat.dates}
+            z={heat.tenors.map((_, ti) => heat.dates.map((_, di) => heat.z[di][ti]))} />
+        </div>
+      )}
+
+      {!loading && !error && corr && (
+        <div className="card">
+          <p className="muted chart-note" style={{ marginTop: 0 }}>
+            {t("an.correlationHint", { count: corr.n_changes })}
+          </p>
+          <HeatmapGrid kind="diverging" cellW={54} cellH={40}
+            rowLabels={corr.tenors.map((x) => `${x}y`)}
+            colLabels={corr.tenors.map((x) => `${x}y`)}
+            z={corr.matrix} colLabelEvery={1} />
+        </div>
+      )}
+
+      {!loading && !error && diff && (
+        <div className="card">
+          <h3>{diff.date_a} → {diff.date_b}</h3>
+          <ResponsiveContainer width="100%" height={360}>
+            <ComposedChart data={diff.points} margin={{ top: 8, right: 24, bottom: 24, left: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="tenor" type="number" domain={["dataMin", "dataMax"]}
+                     tickFormatter={(v) => `${Number(v).toFixed(1)}y`} />
+              <YAxis yAxisId="rate" tickFormatter={(v) => Number(v).toFixed(1)}
+                     label={{ value: t("chart.rate"), angle: -90, position: "insideLeft" }} />
+              <YAxis yAxisId="delta" orientation="right" tickFormatter={(v) => Number(v).toFixed(0)}
+                     label={{ value: t("an.deltaBps"), angle: 90, position: "insideRight" }} />
+              <Tooltip formatter={(v, n) => [Number(v).toFixed(2), n]} labelFormatter={(v) => `${Number(v).toFixed(2)}y`} />
+              <Legend />
+              <ReferenceLine yAxisId="delta" y={0} stroke="var(--border)" />
+              <Bar yAxisId="delta" dataKey="delta_bps" name={t("an.deltaBps")} fill="#0097a7" opacity={0.35} />
+              <Line yAxisId="rate" dataKey="a" name={diff.date_a} stroke="#7b8794" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line yAxisId="rate" dataKey="b" name={diff.date_b} stroke="#2d6cdf" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {!loading && !error && m === "curvediff" && (!q.date_a || !q.date_b) && (
+        <div className="card muted">{t("an.pickTwoDates")}</div>
       )}
     </div>
   );

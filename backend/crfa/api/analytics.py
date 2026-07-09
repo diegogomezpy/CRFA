@@ -34,6 +34,8 @@ MetricQ = Literal["level", "slope", "curvature", "spread", "forward"]
 CurrencyQ = Literal["PYG", "USD"]
 TypeQ = Literal["sovereign", "corporate", "cda"]
 _PCT_GRID = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0]
+_HEAT_GRID = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+_CORR_GRID = [0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0]
 
 
 def _load(conn, currency, type_, rating, institution_type,
@@ -191,3 +193,101 @@ def percentiles(
         })
     return {"currency": currency, "type": type, "latest_as_of": latest,
             "n_snapshots": len(snaps), "bands": bands}
+
+
+def _grid_tenors(snaps, grid: list[float]) -> list[float]:
+    """The grid tenors that fall within every-ish snapshot's coverage (use the
+    max coverage so short-history early curves don't drop useful tenors)."""
+    max_cov = max((s[0][-1] for s in snaps.values() if s[0].size), default=0.0)
+    return [t for t in grid if t <= max_cov + 1e-9]
+
+
+@router.get("/analytics/heatmap")
+def heatmap(
+    currency: CurrencyQ,
+    type: TypeQ,
+    rating: Optional[str] = None,
+    institution_type: Optional[Literal["banco", "financiera"]] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    """Tenor x time grid of rates — a flat heatmap view of the curve history."""
+    snaps = _load(conn, currency, type, rating, institution_type, from_date, to_date)
+    if not snaps:
+        raise PricingError("No curve history for the requested parameters.",
+                           "No hay histórico de curva para los parámetros solicitados.",
+                           code="not_found")
+    tenors = _grid_tenors(snaps, _HEAT_GRID)
+    dates = sorted(snaps)
+    z = [[_interp(snaps[d], t) for t in tenors] for d in dates]  # rows=date, cols=tenor
+    vals = [v for row in z for v in row if v is not None]
+    return {"currency": currency, "type": type, "dates": dates, "tenors": tenors,
+            "z": [[round(v, 4) if v is not None else None for v in row] for row in z],
+            "min": round(min(vals), 4) if vals else None,
+            "max": round(max(vals), 4) if vals else None}
+
+
+@router.get("/analytics/correlation")
+def correlation(
+    currency: CurrencyQ,
+    type: TypeQ,
+    rating: Optional[str] = None,
+    institution_type: Optional[Literal["banco", "financiera"]] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    """Correlation of month-over-month rate *changes* across tenors (co-movement)."""
+    snaps = _load(conn, currency, type, rating, institution_type, from_date, to_date)
+    tenors = _grid_tenors(snaps, _CORR_GRID)
+    dates = sorted(snaps)
+    if len(dates) < 4 or len(tenors) < 2:
+        raise PricingError("Not enough history to compute correlations.",
+                           "No hay suficiente histórico para calcular correlaciones.",
+                           code="insufficient_data")
+    # levels[date, tenor] -> first differences down the date axis.
+    levels = np.array([[_interp(snaps[d], t) for t in tenors] for d in dates], dtype=float)
+    diffs = np.diff(levels, axis=0)
+    # Pairwise correlation, tolerant of NaNs (missing coverage in a tenor).
+    n = len(tenors)
+    matrix = [[None] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            a, b = diffs[:, i], diffs[:, j]
+            mask = ~np.isnan(a) & ~np.isnan(b)
+            if mask.sum() >= 3 and a[mask].std() > 0 and b[mask].std() > 0:
+                matrix[i][j] = round(float(np.corrcoef(a[mask], b[mask])[0, 1]), 3)
+    return {"currency": currency, "type": type, "tenors": tenors,
+            "n_changes": len(diffs), "matrix": matrix}
+
+
+@router.get("/analytics/curve-diff")
+def curve_diff(
+    currency: CurrencyQ,
+    type: TypeQ,
+    date_a: str,
+    date_b: str,
+    rating: Optional[str] = None,
+    institution_type: Optional[Literal["banco", "financiera"]] = None,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    """Two snapshots (nearest to the requested dates) and their per-tenor delta (bps)."""
+    snaps = _load(conn, currency, type, rating, institution_type, None, None)
+    if not snaps:
+        raise PricingError("No curve history for the requested parameters.",
+                           "No hay histórico de curva para los parámetros solicitados.",
+                           code="not_found")
+    all_dates = sorted(snaps)
+    da = _nearest(all_dates, date_a, window_days=10_000)
+    db = _nearest(all_dates, date_b, window_days=10_000)
+    tenors = _grid_tenors(snaps, _HEAT_GRID)
+    points = []
+    for t in tenors:
+        a, b = _interp(snaps[da], t), _interp(snaps[db], t)
+        if a is None or b is None:
+            continue
+        points.append({"tenor": t, "a": round(a, 4), "b": round(b, 4),
+                       "delta_bps": round((b - a) * 100, 1)})
+    return {"currency": currency, "type": type, "date_a": da, "date_b": db,
+            "points": points}
