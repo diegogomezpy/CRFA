@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from crfa.api.analytics import router as analytics_router
 from crfa.api.curves import router as curves_router
 from crfa.api.deps import DEFAULT_ERROR_STATUS, HTTP_STATUS_BY_CODE
 from crfa.api.ingest import router as ingest_router
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(ingest_router, prefix="/api")
     app.include_router(pricing_router, prefix="/api")
     app.include_router(curves_router, prefix="/api")
+    app.include_router(analytics_router, prefix="/api")
 
     @app.exception_handler(PricingError)
     async def _pricing_error(_: Request, exc: PricingError) -> JSONResponse:

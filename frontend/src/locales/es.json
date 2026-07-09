@@ -6,8 +6,39 @@
   "nav": {
     "pricing": "Cotización",
     "explorer": "Explorador de Curvas",
+    "analytics": "Análisis",
     "surfaces": "Superficies 3D",
     "admin": "Administración"
+  },
+  "an": {
+    "title": "Análisis de Curvas",
+    "metric": "Métrica",
+    "tenor": "Plazo (años)",
+    "tenor2": "Plazo 2 (años)",
+    "tenorMid": "Plazo medio (años)",
+    "vs": "vs",
+    "points": "puntos",
+    "metrics": {
+      "level": "Nivel (tasa a un plazo)",
+      "slope": "Pendiente (largo − corto)",
+      "curvature": "Curvatura (mariposa)",
+      "spread": "Spread (curva A − curva B)",
+      "forward": "Forward implícito",
+      "percentiles": "Bandas de percentiles"
+    },
+    "band95": "pct 5–95",
+    "band50": "pct 25–75",
+    "median": "Mediana",
+    "latest": "Actual",
+    "bandsHint": "La curva de hoy (rojo) contra su rango histórico. Sombreado = percentiles 5–95 y 25–75; punteado = mediana.",
+    "presets": {
+      "slope": "Pendiente 2s10s PYG",
+      "level5": "Soberana PYG 5a",
+      "credit": "Spread crédito BBB (5a)",
+      "ratingSpread": "BBB–AAA (5a)",
+      "forward": "Forward 1a1a PYG",
+      "bands": "Bandas soberana PYG"
+    }
   },
   "surfaces": {
     "sovereignPyg": "Soberana PYG",

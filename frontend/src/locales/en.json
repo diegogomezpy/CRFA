@@ -6,8 +6,39 @@
   "nav": {
     "pricing": "Pricing",
     "explorer": "Curve Explorer",
+    "analytics": "Analytics",
     "surfaces": "3D Surfaces",
     "admin": "Admin"
+  },
+  "an": {
+    "title": "Curve Analytics",
+    "metric": "Metric",
+    "tenor": "Tenor (yrs)",
+    "tenor2": "Tenor 2 (yrs)",
+    "tenorMid": "Mid tenor (yrs)",
+    "vs": "vs",
+    "points": "points",
+    "metrics": {
+      "level": "Level (rate at tenor)",
+      "slope": "Slope (long − short)",
+      "curvature": "Curvature (butterfly)",
+      "spread": "Spread (curve A − curve B)",
+      "forward": "Implied forward",
+      "percentiles": "Percentile bands"
+    },
+    "band95": "5–95th pct",
+    "band50": "25–75th pct",
+    "median": "Median",
+    "latest": "Latest",
+    "bandsHint": "Today's curve (red) against its own historical range. Shaded = 5–95th and 25–75th percentiles; dashed = median.",
+    "presets": {
+      "slope": "PYG 2s10s slope",
+      "level5": "5y PYG sovereign",
+      "credit": "BBB credit spread (5y)",
+      "ratingSpread": "BBB–AAA (5y)",
+      "forward": "PYG 1y1y forward",
+      "bands": "PYG sovereign bands"
+    }
   },
   "surfaces": {
     "sovereignPyg": "PYG Sovereign",

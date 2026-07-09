@@ -23,6 +23,9 @@ export default function Header() {
         <NavLink to="/explorer" className={({ isActive }) => (isActive ? "active" : "")}>
           {t("nav.explorer")}
         </NavLink>
+        <NavLink to="/analytics" className={({ isActive }) => (isActive ? "active" : "")}>
+          {t("nav.analytics")}
+        </NavLink>
         <NavLink to="/surfaces" className={({ isActive }) => (isActive ? "active" : "")}>
           {t("nav.surfaces")}
         </NavLink>

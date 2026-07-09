@@ -141,4 +141,28 @@ export const api = {
   ingest: (sources?: string[]) =>
     request<{ status: string; results: { source: string; status: string; rows_ingested: number; detail?: string | null }[] }>(
       "/api/ingest/trigger", { method: "POST", body: JSON.stringify({ sources: sources ?? null }) }),
+
+  analyticsSeries: (params: Record<string, string>) =>
+    request<SeriesResult>("/api/analytics/series?" + new URLSearchParams(params).toString()),
+
+  analyticsPercentiles: (params: Record<string, string>) =>
+    request<PercentileResult>("/api/analytics/percentiles?" + new URLSearchParams(params).toString()),
 };
+
+export interface SeriesResult {
+  metric: string;
+  unit: string;
+  points: { as_of_date: string; value: number }[];
+}
+export interface PercentileBand {
+  tenor: number;
+  p5: number; p25: number; p50: number; p75: number; p95: number;
+  min: number; max: number; latest: number | null;
+}
+export interface PercentileResult {
+  currency: string;
+  type: string;
+  latest_as_of: string;
+  n_snapshots: number;
+  bands: PercentileBand[];
+}

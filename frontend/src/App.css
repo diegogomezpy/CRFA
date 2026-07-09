@@ -517,6 +517,21 @@ button.link {
   color: var(--text-h);
 }
 
+.spread-second {
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  margin-bottom: 14px;
+  align-items: flex-end;
+}
+
+.vs-label {
+  font-weight: 700;
+  color: #2d6cdf;
+  align-self: center;
+  padding-bottom: 8px;
+}
+
 .snap-select {
   display: inline-flex;
   gap: 8px;
