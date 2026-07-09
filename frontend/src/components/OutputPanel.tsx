@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { PriceResponse } from "../api/client";
 import CurveChart, { type Series } from "./CurveChart";
+import InfoTip from "./InfoTip";
 import PriceYieldChart from "./PriceYieldChart";
 
 const ddmmyyyy = (iso: string) => {
@@ -70,25 +71,29 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
 
           {!isCda && (
             <>
-              <Row label={t("output.gSpread")}>{bps(result.g_spread_bps, t("output.na"))} {result.g_spread_bps !== null && t("output.bps")}</Row>
-              <Row label={t("output.zSpread")}>
+              <Row label={<>{t("output.gSpread")}<InfoTip text={t("output.help.gSpread")} /></>}>
+                {bps(result.g_spread_bps, t("output.na"))} {result.g_spread_bps !== null && t("output.bps")}
+              </Row>
+              <Row label={<>{t("output.zSpread")}<InfoTip text={t("output.help.zSpread")} /></>}>
                 {result.z_spread_bps === null
                   ? <span title={t("output.zSpreadTooltip")}>{t("output.na")}</span>
                   : `${bps(result.z_spread_bps, "")} ${t("output.bps")}`}
               </Row>
-              <Row label={t("output.creditSpread")}>
+              <Row label={<>{t("output.creditSpread")}<InfoTip text={t("output.help.creditSpread")} /></>}>
                 {result.credit_spread_bps === null ? t("output.na")
                   : `${result.credit_spread_bps.toFixed(0)} ${t("output.bps")}`}
               </Row>
             </>
           )}
 
-          <Row label={t("risk.modDuration")}>
+          <Row label={<>{t("risk.modDuration")}<InfoTip text={t("risk.help.modDuration")} /></>}>
             {result.risk.modified_duration.toFixed(2)} <span className="muted">{t("risk.years")}</span>
             <span className="muted"> · {t("risk.macaulay")} {result.risk.macaulay_duration.toFixed(2)}</span>
           </Row>
-          <Row label={t("risk.convexity")}>{result.risk.convexity.toFixed(2)}</Row>
-          <Row label={t("risk.dv01")}>
+          <Row label={<>{t("risk.convexity")}<InfoTip text={t("risk.help.convexity")} /></>}>
+            {result.risk.convexity.toFixed(2)}
+          </Row>
+          <Row label={<>{t("risk.dv01")}<InfoTip text={t("risk.help.dv01")} /></>}>
             {result.risk.dv01_per_100.toFixed(4)} <span className="muted">{t("output.per100")}</span>
           </Row>
 
@@ -191,7 +196,7 @@ export default function OutputPanel({ result }: { result: PriceResponse }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="yield-row">
       <span className="yield-label">{label}</span>

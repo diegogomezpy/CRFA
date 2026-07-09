@@ -10,10 +10,14 @@ import {
   type HeatmapResult, type PercentileBand, type SeriesResult,
 } from "../api/client";
 import HeatmapGrid from "../components/HeatmapGrid";
+import InfoTip from "../components/InfoTip";
 import PercentileBandChart from "../components/PercentileBandChart";
 
-const METRICS = ["level", "slope", "curvature", "spread", "forward",
-                 "percentiles", "heatmap", "correlation", "curvediff"];
+const METRIC_GROUPS: { group: string; metrics: string[] }[] = [
+  { group: "timeseries", metrics: ["level", "slope", "curvature", "spread", "forward"] },
+  { group: "distribution", metrics: ["percentiles"] },
+  { group: "visual", metrics: ["heatmap", "correlation", "curvediff"] },
+];
 const SERIES = ["level", "slope", "curvature", "spread", "forward"];
 const RATINGS = ["AAA", "AA", "A", "BBB"];
 const TYPES = ["sovereign", "corporate", "cda"];
@@ -152,9 +156,14 @@ export default function AnalyticsView() {
     );
   };
 
+  const tenorLabel = m === "slope" || m === "curvature" ? t("an.tenorShort")
+    : m === "forward" ? t("an.tenorFrom") : t("an.tenor");
+  const tenor2Label = m === "forward" ? t("an.tenorTo") : t("an.tenorLong");
+
   return (
     <div className="explorer">
       <h2>{t("an.title")}</h2>
+      <p className="view-intro">{t("an.intro")}</p>
 
       <div className="preset-btns" style={{ marginBottom: 10 }}>
         {PRESETS.map((p) => (
@@ -177,19 +186,23 @@ export default function AnalyticsView() {
       )}
 
       <div className="explorer-controls">
-        <label>{t("an.metric")}
+        <label>{t("an.metric")}<InfoTip text={t("an.metricHelp")} />
           <select value={m} onChange={(e) => set("metric", e.target.value)}>
-            {METRICS.map((x) => <option key={x} value={x}>{t(`an.metrics.${x}`)}</option>)}
+            {METRIC_GROUPS.map((g) => (
+              <optgroup key={g.group} label={t(`an.groups.${g.group}`)}>
+                {g.metrics.map((x) => <option key={x} value={x}>{t(`an.metrics.${x}`)}</option>)}
+              </optgroup>
+            ))}
           </select>
         </label>
         <CurveControls p="" />
-        {isSeries && <label>{t("an.tenor")}
+        {isSeries && <label>{tenorLabel}
           <input type="number" step="any" value={q.tenor} onChange={(e) => set("tenor", e.target.value)} />
         </label>}
         {m === "curvature" && <label>{t("an.tenorMid")}
           <input type="number" step="any" value={q.tenor_mid} onChange={(e) => set("tenor_mid", e.target.value)} />
         </label>}
-        {["slope", "curvature", "forward"].includes(m) && <label>{t("an.tenor2")}
+        {["slope", "curvature", "forward"].includes(m) && <label>{tenor2Label}
           <input type="number" step="any" value={q.tenor2} onChange={(e) => set("tenor2", e.target.value)} />
         </label>}
         {m === "curvediff" ? (
@@ -218,6 +231,8 @@ export default function AnalyticsView() {
           <CurveControls p="2" />
         </div>
       )}
+
+      <div className="metric-desc">{t(`an.desc.${m}`)}</div>
 
       {loading && <div className="card muted">{t("explorer.loading")}</div>}
       {error && <div className="card error-card">{error}</div>}

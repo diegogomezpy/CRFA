@@ -12,7 +12,29 @@
   },
   "an": {
     "title": "Curve Analytics",
+    "intro": "Slice the curve history on demand. Pick a metric (or a preset below), choose the curve and tenors, and a chart is generated. Hover the ⓘ icons for help.",
     "metric": "Metric",
+    "metricHelp": "What to compute from the curves. Grouped into time series (a number tracked over history), a distribution view, and visual grids.",
+    "groups": {
+      "timeseries": "Time series (over history)",
+      "distribution": "Distribution",
+      "visual": "Visual"
+    },
+    "desc": {
+      "level": "The rate at one tenor, tracked over time. Choose a tenor.",
+      "slope": "Curve steepness: long-tenor rate minus short-tenor rate, over time. Choose two tenors (e.g. 2 and 10).",
+      "curvature": "Butterfly (2 × mid − short − long): how humped the curve is. Choose three tenors.",
+      "spread": "One curve minus another at the same tenor — e.g. corporate − sovereign (credit spread) or BBB − AAA. Choose a tenor and the second curve below.",
+      "forward": "The rate the curve implies for a future window (e.g. 1y1y = the 1-year rate starting 1 year out). Choose from- and to-tenors.",
+      "percentiles": "Today's whole curve against its own historical range — see if the curve is high or low vs history.",
+      "heatmap": "Every monthly curve as a colored strip: tenors down, dates across, color = rate. Spot regimes at a glance.",
+      "correlation": "How each pair of tenors moves together month to month. Useful for seeing whether the front and back of the curve are linked.",
+      "curvediff": "Compare two dates: both curves plus the change per tenor (bps). Choose date A and date B."
+    },
+    "tenorShort": "Short tenor (yrs)",
+    "tenorLong": "Long tenor (yrs)",
+    "tenorFrom": "From tenor (yrs)",
+    "tenorTo": "To tenor (yrs)",
     "tenor": "Tenor (yrs)",
     "tenor2": "Tenor 2 (yrs)",
     "tenorMid": "Mid tenor (yrs)",
@@ -148,6 +170,11 @@
     "na": "N/A",
     "bps": "bps",
     "method": { "FULL_MODEL": "Full Model", "TREASURY": "Sovereign", "CDA": "CDA Curve" },
+    "help": {
+      "gSpread": "G-spread: the bond's yield (YTM) minus the sovereign zero rate at its maturity. A quick, single-point spread over the risk-free curve.",
+      "zSpread": "Z-spread: the constant spread added to the whole sovereign curve so that discounting the cash flows reproduces the market price. Needs a market price.",
+      "creditSpread": "Credit spread: the corporate curve minus the sovereign curve at the maturity tenor — the premium demanded for the credit rating."
+    },
     "zSpreadTooltip": "Z-spread requires a market price input.",
     "explanation": "Explanation",
     "explanationHide": "Hide",
@@ -172,7 +199,12 @@
     "macaulay": "Macaulay",
     "convexity": "Convexity",
     "dv01": "DV01",
-    "years": "yrs"
+    "years": "yrs",
+    "help": {
+      "modDuration": "Approx. % price change for a 1% (100bp) parallel move in yield. Higher = more rate-sensitive. Macaulay duration is the PV-weighted average time to the cash flows.",
+      "convexity": "The curvature of the price/yield relationship — the correction to duration for larger moves. Positive convexity means price rises more than duration predicts when yields fall.",
+      "dv01": "Dollar value of 1 basis point: the price change (per 100 of face) for a 1bp move in yield."
+    }
   },
   "py": {
     "title": "Price / Yield Sensitivity",

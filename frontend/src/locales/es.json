@@ -12,7 +12,29 @@
   },
   "an": {
     "title": "Análisis de Curvas",
+    "intro": "Explore el histórico de curvas a demanda. Elija una métrica (o una plantilla abajo), la curva y los plazos, y se genera un gráfico. Pase el cursor sobre los íconos ⓘ para ayuda.",
     "metric": "Métrica",
+    "metricHelp": "Qué calcular a partir de las curvas. Agrupado en series de tiempo (un número seguido en el histórico), una vista de distribución y cuadrículas visuales.",
+    "groups": {
+      "timeseries": "Series de tiempo (histórico)",
+      "distribution": "Distribución",
+      "visual": "Visual"
+    },
+    "desc": {
+      "level": "La tasa a un plazo, seguida en el tiempo. Elija un plazo.",
+      "slope": "Pendiente de la curva: tasa del plazo largo menos la del corto, en el tiempo. Elija dos plazos (ej. 2 y 10).",
+      "curvature": "Mariposa (2 × medio − corto − largo): qué tan jorobada está la curva. Elija tres plazos.",
+      "spread": "Una curva menos otra al mismo plazo — ej. corporativa − soberana (spread de crédito) o BBB − AAA. Elija un plazo y la segunda curva abajo.",
+      "forward": "La tasa que implica la curva para una ventana futura (ej. 1a1a = la tasa a 1 año comenzando dentro de 1 año). Elija plazo desde y hasta.",
+      "percentiles": "La curva de hoy contra su propio rango histórico — vea si la curva está alta o baja vs el histórico.",
+      "heatmap": "Cada curva mensual como una franja de color: plazos hacia abajo, fechas a lo ancho, color = tasa. Identifique regímenes de un vistazo.",
+      "correlation": "Cuánto se mueven juntos cada par de plazos mes a mes. Útil para ver si el tramo corto y el largo están vinculados.",
+      "curvediff": "Compare dos fechas: ambas curvas más el cambio por plazo (pb). Elija fecha A y fecha B."
+    },
+    "tenorShort": "Plazo corto (años)",
+    "tenorLong": "Plazo largo (años)",
+    "tenorFrom": "Plazo desde (años)",
+    "tenorTo": "Plazo hasta (años)",
     "tenor": "Plazo (años)",
     "tenor2": "Plazo 2 (años)",
     "tenorMid": "Plazo medio (años)",
@@ -148,6 +170,11 @@
     "na": "N/D",
     "bps": "pb",
     "method": { "FULL_MODEL": "Modelo Completo", "TREASURY": "Soberano", "CDA": "Curva de CDA" },
+    "help": {
+      "gSpread": "G-spread: el rendimiento del bono (TIR) menos la tasa cupón cero soberana a su vencimiento. Un spread rápido de un punto sobre la curva libre de riesgo.",
+      "zSpread": "Z-spread: el spread constante sumado a toda la curva soberana para que al descontar los flujos se reproduzca el precio de mercado. Requiere un precio de mercado.",
+      "creditSpread": "Spread de crédito: la curva corporativa menos la soberana al plazo de vencimiento — la prima exigida por la calificación crediticia."
+    },
     "zSpreadTooltip": "El Z-spread requiere un precio de mercado.",
     "explanation": "Explicación",
     "explanationHide": "Ocultar",
@@ -172,7 +199,12 @@
     "macaulay": "Macaulay",
     "convexity": "Convexidad",
     "dv01": "DV01",
-    "years": "años"
+    "years": "años",
+    "help": {
+      "modDuration": "Cambio aprox. de precio (%) ante un movimiento paralelo de 1% (100pb) en el rendimiento. Mayor = más sensible a tasas. La duración de Macaulay es el tiempo promedio ponderado por VP de los flujos.",
+      "convexity": "La curvatura de la relación precio/rendimiento — la corrección a la duración para movimientos grandes. Convexidad positiva: el precio sube más de lo que predice la duración cuando bajan los rendimientos.",
+      "dv01": "Valor de 1 punto básico: el cambio de precio (por 100 de nominal) ante un movimiento de 1pb en el rendimiento."
+    }
   },
   "py": {
     "title": "Sensibilidad Precio / Rendimiento",
