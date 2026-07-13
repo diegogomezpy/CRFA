@@ -1,6 +1,8 @@
 # Data Sources
 
-All data sources are published by the Banco Central del Paraguay (BCP) or its Superintendency of Securities. All sources update monthly. The as-of date of every curve snapshot must be recorded and displayed prominently in the UI alongside all yield outputs.
+All data sources are published by the Banco Central del Paraguay (BCP) or its Superintendency of Securities. Most publish monthly; the PYG/USD FX forward publishes daily (consumed sovereign-aligned — see below). The as-of date of every curve snapshot must be recorded and displayed prominently in the UI alongside all yield outputs.
+
+`backend/crfa/config.py` (`SOURCE_URLS`) holds four BCP page URLs — `sovereign_pyg_zero`, `fx_forward`, `corporate` (the corporate landing page), and `cda`. The sovereign-zero and FX-forward ingesters read their URLs from `SOURCE_URLS`; the corporate ingester hardcodes the interactive dashboard page (distinct from the landing URL in config), and the CDA and IRM auction ingesters hardcode their own URLs (see those sections).
 
 ## Sovereign PYG Zero Coupon Curve
 
@@ -77,3 +79,16 @@ Where `r_PYG(τ)` is the PYG zero rate at tenor τ in years (as decimal), `F(τ)
 **Frequency:** Monthly (new sheet appended to the same file each month).
 **Parsing notes (0-indexed columns):** `DÍAS` tenor label is in **column 5** (the docs' "column index 2" was wrong); Bancos rate column 7, Financieras rate column 8. Detect data rows by 'DÍAS' in column 5; stop at 'OBSERVACIONES'/'Fuente'. Skip a bucket when **both** rates are empty (drops the open-ended '3600+' overflow). Each label is an interval upper bound. Rates are nominal annual percentages — no conversion.
 **Notes:** Supersedes the coarser PROMEDIO PDF (3 buckets); up to ~28 buckets per currency.
+
+---
+
+## IRM/LRM Auction Results (reference)
+
+**Publisher:** BCP
+**URL:** https://www.bcp.gov.py/webapps/web/subastas-irm/debito (defined in `crfa/ingestion/irm_auctions.py`, not in `config.SOURCE_URLS`)
+**Access mechanism (confirmed 2026-07):** Same Cloudflare challenge (needs headless Chromium), `#form-fecha` POST, and embedded `availableDates` array as the other `/webapps/web` curva pages. Does **not** reuse `BcpDatatableSession`; it drives its own Playwright page and reads the `#subasta-irm` table. The loaded auction date is read from the `#dp_subasta_irm` datepicker — reliable across eras (the caption is absent and the hidden `#fecha` stays empty for legacy auctions).
+**Structure (modern format, 2015-present, monthly):** caption "Subasta de LRM de Fecha …"; `#subasta-irm` columns `[Plazos, Monto Máximo a Adjudicar, Monto Ofertado, Monto Asignado, Tasa de interés de Adjudicación (%)]`. Montos parsed as integer guaraníes; a `0,00` clearing rate means that tenor was not adjudicated (no accepted bid) and is stored NULL rather than a real 0%.
+**Legacy format (2004–2014, daily/weekly, not ingested):** no caption; columns `[Plazo, Monto, Tasa Mínima, Tasa Máxima, Prom]` — offer-rate statistics with different semantics. Detected by the absence of an "Adjudicación" column and skipped.
+**Scope:** Auxiliary/reference data, **not a pricing curve**. The default full-history pull covers the modern era (`>= 2015-01-01`); `dates` restricts to specific auctions. Used to reconcile the sovereign zero curve's short end and sanity-check the rate regime (e.g. the 2023-01-25 auction cleared at 9.38% for 364d, matching the sovereign zero's 1y).
+**Frequency:** Monthly (modern era).
+**Notes:** Idempotent — dates with a SUCCESS metadata row are skipped and writes use `INSERT OR IGNORE`. Each adjudication rate is validated in `(0, 30%)`; a void auction (no rows) is logged as a validation error.

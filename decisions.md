@@ -127,3 +127,22 @@
 
 **Visual design deferred to development iteration.**
 *UI specification defines structure and functionality only. Styling refined during build.*
+
+## Analytics, Risk & Delivery (added 2026-07)
+
+*Decisions recorded after the initial build, as the pricing engine gained a treasury tier, risk analytics, and an on-demand analytics view. Appended in log order — earlier sections above are unchanged.*
+
+**Treasury/government bonds priced off the pure sovereign curve — no credit-spread layer.**
+*`instrument_type: "treasury"` builds a `sovereign_discount_curve` with `spread=None` (`backend/crfa/pricing/discount.py`), so no rating or issuer type is required and the credit spread is reported as N/A. G-spread and Z-spread are still computed over the sovereign base. Surfaced as a distinct `TREASURY` pricing tier in the explanation output, separate from the `FULL_MODEL` (corporate) and `CDA` tiers (`backend/crfa/api/pricing.py`).*
+
+**Risk metrics computed and surfaced in both the API and the UI.**
+*Each `POST /api/price` response carries Macaulay/modified duration, convexity, and DV01 per 100 of face (`RiskMetrics`), plus a per-cash-flow present-value attribution (`cashflow_breakdown`) and a price/yield profile with the modified-duration tangent so convexity is the visible gap (`price_yield_curve`). All on the same Actual/365 EAY basis as the YTM solver (`backend/crfa/pricing/risk.py`). A sovereign par-yield curve (coupon-bond-equivalent of the zero curve) is plotted as the apples-to-apples reference for the bond's YTM. Rendered in `frontend/src/components/OutputPanel.tsx`.*
+
+**Negative credit spreads reported as a caveat, not re-fitted away.**
+*At long tenors the independently-fit BCP sovereign and corporate NSS curves can cross (the sovereign rises steeply while the corporate NSS curve flattens), producing a negative credit spread. Rather than re-fit, clamp, or otherwise reconcile the crossing curves — which are used exactly as published (see "consumed directly, no re-fitting" above) — the engine emits a bilingual `negative_credit_spread` caveat that explains the long-end artifact (`backend/crfa/pricing/explain.py`, appended only for `FULL_MODEL` when `credit_spread_bps < 0`).*
+
+**Analytics view computes derived curve series on demand — nothing precomputed.**
+*`GET /api/analytics/*` (`backend/crfa/api/analytics.py`) reads the stored curve snapshots and computes, at query time, per-snapshot interpolated series (level/slope/curvature/spread/forward), historical percentile bands, a tenor×time heatmap, month-over-month change correlations, and two-date curve diffs. Nothing is precomputed or cached — this trades a little query latency for zero derived-data maintenance and full flexibility over the retained history. Explicitly an exploration surface, not a pricing path: cross-curve spreads are taken on published rates where the convention difference largely cancels (corporate NSS continuously compounded vs sovereign/CDA effective annual), and no extrapolation is done beyond each curve's coverage.*
+
+**Dev server bound to all interfaces for LAN access; backend stays localhost-only.**
+*`frontend/vite.config.ts` sets `server.host = process.env.HOST || true` so the Vite dev server is reachable at `http://<machine-ip>:5173` for on-desk testing from another machine. FastAPI is never exposed to the network — `/api` is proxied server-side to `localhost:8000`. Set `HOST=127.0.0.1` to revert to localhost-only binding.*

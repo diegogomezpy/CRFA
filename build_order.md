@@ -442,3 +442,49 @@ Full system test before handoff.
 - Historical curve explorer loads and displays correctly
 - Admin panel triggers ingestion successfully
 - No unhandled errors in any flow
+
+---
+
+## Post-plan additions
+
+Features built after the original 20-step plan was completed. All are live at HEAD; the 20 steps above remain as the historical record and are unchanged.
+
+### Rate-risk analytics (`backend/crfa/pricing/risk.py`)
+On the same Actual/365 EAY basis as the YTM solver, every `POST /api/price` bond/treasury response now also carries:
+- **Duration/convexity/DV01** — Macaulay + modified duration (years), convexity, and DV01 per 100 of face (`risk_metrics` → `risk`).
+- **Cash-flow PV attribution** — per-flow amount, discount factor, present value, and weight-in-price (`cashflow_attribution` → `cashflow_breakdown`).
+- **Price/yield profile** — dirty price per 100 across ±300bps parallel yield shifts at 25bps steps, with the modified-duration tangent alongside so convexity is the visible gap (`price_yield_profile` → `price_yield_curve`).
+- **Par yields** — the coupon-bond-equivalent of the zero curve, plotted as the EAY reference against a bond's YTM (`par_yield_eay` → `chart_data.par`).
+
+Rendered in `src/components/OutputPanel.tsx` + `src/components/PriceYieldChart.tsx`.
+
+### On-demand Analytics query engine (`backend/crfa/api/analytics.py`)
+A derived-series query layer over the published curve history, mounted under `/api`, wired in `src/views/AnalyticsView.tsx` (nav route `/analytics`):
+- `GET /api/analytics/series` — a scalar computed at every snapshot date as a time series. Metrics: `level`, `slope`, `curvature`, `spread` (cross-curve, nearest-date matched within a 45-day window), and `forward` (native-basis: continuous for corporate NSS, effective-annual otherwise). Supports `format=csv`.
+- `GET /api/analytics/percentiles` — per-tenor historical distribution (p5/p25/p50/p75/p95, min/max) plus the latest value, for "where are we now" band charts (`src/components/PercentileBandChart.tsx`).
+- `GET /api/analytics/heatmap` — tenor × time grid of rates (`src/components/HeatmapGrid.tsx`).
+- `GET /api/analytics/correlation` — correlation of month-over-month rate *changes* across tenors, NaN-tolerant for coverage holes.
+- `GET /api/analytics/curve-diff` — two snapshots (nearest to requested dates) and their per-tenor delta in bps.
+
+The view ships one-click **presets** (2s10s slope, 5y level, credit spread, rating spread, forward, bands, heatmap, correlation) and **saved queries** persisted to `localStorage` (`crfa_saved_queries`).
+
+### Treasury pricing tier
+`instrument_type: "treasury"` in `POST /api/price` prices a government bond directly off the sovereign discount curve (`sovereign_discount_curve`), with its own bilingual `TREASURY` explanation tier in `backend/crfa/pricing/explain.py` and a form preset. No rating or issuer type required.
+
+### CSV export
+`format=csv` on `/api/curves/latest`, `/api/curves/history` (full resolution — JSON payloads are thinned to 200 points, CSV is not), and `/api/analytics/series`, via a shared `_csv_response` helper. Download links surfaced in the Curve Explorer and Analytics views.
+
+### Presets (pricing form)
+`src/components/InstrumentForm.tsx` ships instrument presets (PYG corporate, PYG treasury, USD corporate, PYG CDA) that populate the whole form in one click.
+
+### 3D corporate surfaces
+`backend/crfa/viz/surface.py` + `src/views/SurfacesView.tsx` (nav route `/surfaces`) render tenor × as-of-date × value surfaces. Beyond the three base surfaces (PYG sovereign, FX forward, CIP-derived USD sovereign), corporate NSS surfaces are now available per currency and rating (`corporate_pyg` / `corporate_usd` × AAA/AA/A/BBB), rendered via `src/components/YieldSurface3D.tsx` from pre-generated static JSON payloads.
+
+### Source links
+`GET /api/curves/metadata` and each `PriceResponse.curves_used` entry now carry a `source_url` (BCP/Superintendency source page per curve type, from `config.SOURCE_URLS`) so users can verify data at the source. Metadata maps each curve type through `_SOURCE_BY_CURVE` in `api/curves.py`; `curves_used` entries carry the URL from `explain.py` (its `_SOURCE_SOVEREIGN`/`_SOURCE_CORPORATE`/`_SOURCE_CDA` constants).
+
+### Per-100 pricing
+`POST /api/price` quotes clean/dirty/accrued **per 100 of face** (`clean_price_per_100`, `dirty_price_per_100`, `accrued_interest_per_100`), normalising between the 1–200 clean-price input and the face-value cash flows via a `face_value/100` scale factor.
+
+### Tooltips
+`src/components/InfoTip.tsx` — a CSS-only, keyboard-accessible ⓘ help bubble used across the Output panel (spread and risk-metric definitions) and the Analytics view.

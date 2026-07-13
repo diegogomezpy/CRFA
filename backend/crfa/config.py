@@ -21,8 +21,6 @@ DB_PATH: Path = Path(os.environ.get("CRFA_DB_PATH", str(DEFAULT_DB_PATH)))
 # --- API --------------------------------------------------------------------
 
 API_BASE_PATH = "/api"
-API_HOST = os.environ.get("CRFA_API_HOST", "127.0.0.1")
-API_PORT = int(os.environ.get("CRFA_API_PORT", "8000"))
 
 # --- Data source URLs (data/sources.md) -------------------------------------
 

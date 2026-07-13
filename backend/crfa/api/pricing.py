@@ -218,8 +218,8 @@ def price(req: PriceRequest, conn: sqlite3.Connection = Depends(get_conn)) -> Pr
     accrued = accrued_interest(req.settlement_date, req.issue_date, req.maturity_date,
                                req.coupon_rate_pct, req.face_value,
                                req.coupon_frequency, dcc)
-    # Prices are quoted per 100 of face (clean_price validation is 1..200), while
-    # the cash flows and accrued are in face-value units. Normalise between them.
+    # Prices are quoted per 100 of face (a supplied clean_price must be > 0),
+    # while the cash flows and accrued are in face-value units. Normalise between them.
     scale = req.face_value / 100.0
     accrued_100 = accrued / scale
     has_price = req.clean_price is not None

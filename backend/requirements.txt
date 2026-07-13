@@ -8,7 +8,7 @@ pandas>=2.2
 lxml>=5.0            # pd.read_html parser backend
 openpyxl>=3.1        # CDA XLSX parsing
 requests>=2.32
-playwright>=1.44     # Superintendency CSV downloads (button click)
+playwright>=1.44     # Headless Chromium to clear BCP's Cloudflare challenge and read the rendered pages
 
 # Pricing engine (Steps 8-12)
 numpy>=1.26

@@ -2,9 +2,10 @@
 
 Deterministic English/Spanish prose describing how a yield was derived — a
 template engine, **not** an LLM, so output is auditable and reproducible
-(decisions.md). Two Phase 1 pricing tiers:
+(decisions.md). Three Phase 1 pricing tiers:
 
 * ``FULL_MODEL`` — bonds priced on the sovereign + corporate credit-spread curve.
+* ``TREASURY``   — government bonds priced on the pure sovereign curve (no spread).
 * ``CDA``        — priced directly off the deposit-rate curve (no spreads).
 
 The prose always names the curves used with their as-of dates and the pricing
