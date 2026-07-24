@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, type CurveMetadataRow, type IngestSourceResult } from "../api/client";
 
 const SOURCES = ["sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero",
-                 "corporate_pyg", "corporate_usd", "cda"];
+                 "corporate_pyg", "corporate_usd", "cda", "irm_auction"];
 
 interface RunResult {
   status: string;
