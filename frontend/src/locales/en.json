@@ -255,7 +255,8 @@
     "triggerAll": "Run full pipeline",
     "running": "Running…",
     "runResult": "Last run",
-    "rows": "rows"
+    "rows": "rows",
+    "steps": "steps"
   },
   "common": {
     "loading": "Loading…",

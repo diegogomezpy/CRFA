@@ -98,6 +98,25 @@ STEPS: tuple[Step, ...] = (
 ALL_SOURCES: tuple[str, ...] = tuple(s for step in STEPS for s in step.sources)
 
 
+def plan_steps(sources: list[str] | None = None) -> list[tuple[Step, list[str]]]:
+    """The ordered steps ``run_ingestion(sources=...)`` would execute.
+
+    Returns ``[(step, sources_to_run), ...]`` in canonical order — the same
+    filtering ``run_ingestion`` applies internally, exposed so a caller can know
+    the step count and names *before* the (minutes-long) run starts, e.g. to
+    drive a progress bar over a streamed run. Raises ``ValueError`` on unknown
+    source names, matching ``run_ingestion``.
+    """
+    requested = _validate_sources(sources)
+    plan: list[tuple[Step, list[str]]] = []
+    for step in STEPS:
+        step_sources = [s for s in step.sources
+                        if requested is None or s in requested]
+        if step_sources:
+            plan.append((step, step_sources))
+    return plan
+
+
 # --- orchestration -----------------------------------------------------------
 
 

@@ -753,6 +753,57 @@ button.link {
 
 .run-detail { color: var(--text); font-size: 0.82rem; }
 
+/* ---------- Ingestion progress ---------- */
+
+.ingest-progress .card-head { margin-bottom: 12px; }
+.ingest-progress .card-head .muted { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+.progress-track {
+  height: 8px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: #2d6cdf;
+  transition: width 0.35s ease;
+}
+
+/* Before the first step reports, animate an indeterminate sweep. */
+.progress-track.indeterminate .progress-fill {
+  width: 35%;
+  transition: none;
+  animation: progress-sweep 1.1s ease-in-out infinite;
+}
+
+@keyframes progress-sweep {
+  0%   { margin-left: -35%; }
+  100% { margin-left: 100%; }
+}
+
+.progress-steps {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ingest-log {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--code-bg);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
 /* ---------- 3D surfaces view (kept from the curve-surface explorer) ---------- */
 
 .curve-tabs {

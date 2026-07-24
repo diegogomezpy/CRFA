@@ -109,6 +109,62 @@ export class ApiError extends Error {
   }
 }
 
+export interface IngestSourceResult {
+  source: string;
+  status: string;
+  rows_ingested: number;
+  detail?: string | null;
+}
+
+// One NDJSON line from POST /api/ingest/stream. `type` discriminates the shape.
+export interface IngestEvent {
+  type: "start" | "step_start" | "log" | "step_done" | "done" | "error";
+  total_steps?: number;
+  steps?: string[];
+  index?: number;
+  step?: string;
+  sources?: string[];
+  message?: string;
+  results?: IngestSourceResult[];
+  status?: string;
+  error_en?: string;
+  error_es?: string;
+}
+
+// Stream the ingestion run, yielding each progress event as it arrives. Reads
+// the NDJSON body line by line so the UI can drive a live progress bar.
+async function* ingestStream(sources?: string[]): AsyncGenerator<IngestEvent> {
+  const res = await fetch("/api/ingest/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sources: sources ?? null }),
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(
+      res.status,
+      body?.error_en ?? `Stream failed (${res.status}).`,
+      body?.error_es ?? `La transmisión falló (${res.status}).`,
+    );
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (line) yield JSON.parse(line) as IngestEvent;
+    }
+  }
+  const tail = buf.trim();
+  if (tail) yield JSON.parse(tail) as IngestEvent;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -139,8 +195,10 @@ export const api = {
       "/api/curves/history?" + new URLSearchParams(params).toString()),
 
   ingest: (sources?: string[]) =>
-    request<{ status: string; results: { source: string; status: string; rows_ingested: number; detail?: string | null }[] }>(
+    request<{ status: string; results: IngestSourceResult[] }>(
       "/api/ingest/trigger", { method: "POST", body: JSON.stringify({ sources: sources ?? null }) }),
+
+  ingestStream,
 
   analyticsSeries: (params: Record<string, string>) =>
     request<SeriesResult>("/api/analytics/series?" + new URLSearchParams(params).toString()),

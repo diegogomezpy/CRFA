@@ -255,7 +255,8 @@
     "triggerAll": "Ejecutar pipeline completo",
     "running": "Ejecutando…",
     "runResult": "Última ejecución",
-    "rows": "filas"
+    "rows": "filas",
+    "steps": "pasos"
   },
   "common": {
     "loading": "Cargando…",
