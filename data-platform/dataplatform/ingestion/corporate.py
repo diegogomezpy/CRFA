@@ -149,22 +149,76 @@ def _read_period(frame) -> str | None:
     return parse_period(val) if val else None
 
 
+# The corporate curves render in an embedded Oracle Analytics (DV) dashboard that
+# polls continuously, so the page never reaches Playwright's "networkidle" — a
+# goto that waits for it just times out (observed live: BCP made the dashboard
+# heavier ~2026-07, and every run since fails "Page.goto: Timeout ... networkidle").
+# Instead we load the shell (domcontentloaded) and poll until the two "Cupón Cero"
+# chart queries have streamed in. The dashboard takes ~40s to render, so a short
+# fixed wait is not enough; poll up to a generous budget and stop early once both
+# currency curves are captured.
+_DASHBOARD_MAX_WAIT_MS = 120_000
+_DASHBOARD_POLL_MS = 3_000
+
+
+def _collect_curves(bodies: list[str]) -> dict[str, dict]:
+    """Parse captured executeQuery bodies into one curve per currency (most complete)."""
+    curves: dict[str, dict] = {}
+    for body in bodies:
+        curve = parse_chart_response(body)
+        if not curve:
+            continue
+        cur = classify_currency(curve)
+        if cur not in curves or len(curve) > len(curves[cur]):
+            curves[cur] = curve
+    return curves
+
+
+def _await_dashboard(page, bodies: list[str], progress) -> tuple[str | None, dict[str, dict]]:
+    """Wait for the DV dashboard to render and fire its chart queries.
+
+    Polls until both currency curves are captured (or the budget elapses), then
+    reads the active Periodo. Returns ``(as_of, curves)``.
+    """
+    waited = 0
+    curves: dict[str, dict] = {}
+    frame = None
+    while waited < _DASHBOARD_MAX_WAIT_MS:
+        page.wait_for_timeout(_DASHBOARD_POLL_MS)
+        waited += _DASHBOARD_POLL_MS
+        if frame is None:
+            frame = next((f for f in page.frames if "estadisticas.bcp.gov.py" in f.url), None)
+        curves = _collect_curves(bodies)
+        progress(f"[dashboard] {waited // 1000}s — {len(curves)}/2 curve(s) captured")
+        if len(curves) >= 2:
+            break
+    as_of = _read_period(frame) if frame else None
+    return as_of, curves
+
+
 def scrape(conn: sqlite3.Connection, *, headless: bool = True, progress=print) -> dict:
     """Scrape the latest PYG + USD corporate zero curves and store them."""
     summary = {"written": [], "skipped": [], "validation_error": [], "failed": []}
     bodies: list[str] = []
+
+    def _capture(response) -> None:
+        if "executeQuery" in response.url:
+            try:
+                bodies.append(response.text())
+            except Exception:
+                pass  # a body we can't read is not one of the chart responses
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
         ctx = browser.new_context(user_agent=_UA,
                                   viewport={"width": 1600, "height": 1100}, locale="es-PY")
         page = ctx.new_page()
-        page.on("response", lambda r: bodies.append(r.text()) if "executeQuery" in r.url else None)
+        page.on("response", _capture)
         try:
-            page.goto(URL, wait_until="networkidle", timeout=60_000)
-            page.wait_for_timeout(9000)
-            frame = next((f for f in page.frames if "estadisticas.bcp.gov.py" in f.url), None)
-            as_of = _read_period(frame) if frame else None
+            # networkidle never fires on this polling DV dashboard; load the shell
+            # and then wait for its chart data to actually arrive.
+            page.goto(URL, wait_until="domcontentloaded", timeout=60_000)
+            as_of, curves = _await_dashboard(page, bodies, progress)
         finally:
             ctx.close()
             browser.close()
@@ -175,16 +229,6 @@ def scrape(conn: sqlite3.Connection, *, headless: bool = True, progress=print) -
                      row_count=None, status="FAILED", notes="could not read Periodo")
         progress("FAILED — could not determine period")
         return summary
-
-    # Parse chart responses -> one curve per currency (dedupe, keep most complete).
-    curves: dict[str, dict] = {}
-    for body in bodies:
-        curve = parse_chart_response(body)
-        if not curve:
-            continue
-        cur = classify_currency(curve)
-        if cur not in curves or len(curve) > len(curves[cur]):
-            curves[cur] = curve
 
     if not curves:
         summary["failed"].append(as_of)
