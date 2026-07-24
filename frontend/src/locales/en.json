@@ -238,6 +238,7 @@
     "load": "Load",
     "loading": "Loading…",
     "downloadCsv": "⤓ Download CSV",
+    "downloadPng": "⤓ Download PNG",
     "addToChart": "+ Pin to chart",
     "clearOverlays": "Clear all",
     "empty": "Select parameters and Load to explore historical snapshots."

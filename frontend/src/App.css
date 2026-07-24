@@ -665,6 +665,10 @@ button.link {
 
 .csv-btn:hover { background: #2d6cdf14; }
 
+/* The PNG export reuses .csv-btn on a <button>; reset the native button look. */
+button.csv-btn { background: transparent; font-family: inherit; cursor: pointer; }
+button.csv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .overlay-chips {
   display: flex;
   flex-wrap: wrap;

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError, type ChartPoint, type CurveSnapshot } from "../api/client";
 import CurveChart, { type Series } from "../components/CurveChart";
+import { downloadChartPng } from "../utils/exportChart";
 
 const TYPES = ["sovereign", "corporate", "cda"];
 const RATINGS = ["AAA", "AA", "A", "BBB"];
@@ -35,6 +36,7 @@ export default function CurveExplorerView() {
   const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
 
   const queryParams = useCallback((): Record<string, string> => {
     const p: Record<string, string> = { currency, type };
@@ -88,6 +90,14 @@ export default function CurveExplorerView() {
     ...(snap ? [{ key: "active", name: activeLabel(), color: "#2d6cdf", data: thin(snap.data) }] : []),
   ];
 
+  const downloadPng = () => {
+    if (!chartRef.current) return;
+    const filename = `${activeLabel().replace(/[^\w.-]+/g, "_")}.png`;
+    downloadChartPng(chartRef.current, filename, {
+      legend: series.map((s) => ({ name: s.name, color: s.color })),
+    }).catch(() => setError(t("common.error")));
+  };
+
   return (
     <div className="explorer">
       <h2>{t("explorer.title")}</h2>
@@ -121,6 +131,9 @@ export default function CurveExplorerView() {
           {t("explorer.addToChart")}
         </button>
         <a className="csv-btn" href={csvHref} download>{t("explorer.downloadCsv")}</a>
+        <button className="csv-btn" onClick={downloadPng} disabled={!snap}>
+          {t("explorer.downloadPng")}
+        </button>
       </div>
 
       {overlays.length > 0 && (
@@ -154,7 +167,9 @@ export default function CurveExplorerView() {
               {" "}({snapshots.length})
             </span>
           </div>
-          <CurveChart series={series} />
+          <div ref={chartRef}>
+            <CurveChart series={series} />
+          </div>
         </div>
       )}
       {!loading && snapshots && snapshots.length === 0 &&

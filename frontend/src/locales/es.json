@@ -238,6 +238,7 @@
     "load": "Cargar",
     "loading": "Cargando…",
     "downloadCsv": "⤓ Descargar CSV",
+    "downloadPng": "⤓ Descargar PNG",
     "addToChart": "+ Fijar en el gráfico",
     "clearOverlays": "Limpiar todo",
     "empty": "Seleccione parámetros y Cargar para explorar los históricos."
