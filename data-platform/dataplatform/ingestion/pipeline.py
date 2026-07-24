@@ -19,7 +19,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Callable
 
-from dataplatform.ingestion import cda, corporate, fx_forward, sovereign_pyg
+from dataplatform.ingestion import cda, corporate, fx_forward, irm_auctions, sovereign_pyg
 from dataplatform.ingestion.common import log_metadata
 
 # --- per-source accounting metadata -----------------------------------------
@@ -41,6 +41,7 @@ SOURCES: dict[str, _Src] = {
     "corporate_pyg": _Src("corporate_curves", currency="PYG", id_suffix="/PYG"),
     "corporate_usd": _Src("corporate_curves", currency="USD", id_suffix="/USD"),
     "cda": _Src("cda_rates"),
+    "irm_auction": _Src("irm_auctions"),
 }
 
 
@@ -78,11 +79,19 @@ def _run_cda(conn, *, headless, full_history, progress):
     return cda.ingest(conn, headless=headless, progress=progress)
 
 
+def _run_irm_auctions(conn, *, headless, full_history, progress):
+    # Reference auction data, independent of the curve steps: the monthly run
+    # grabs the latest auction; a backfill pulls the full modern-era history.
+    return irm_auctions.ingest(conn, full_history=full_history,
+                               headless=headless, progress=progress)
+
+
 STEPS: tuple[Step, ...] = (
     Step("sovereign_pyg", ("sovereign_pyg_zero",), _run_sovereign_pyg),
     Step("fx_forward", ("fx_forward",), _run_fx_forward),
     Step("corporate", ("corporate_pyg", "corporate_usd"), _run_corporate),
     Step("cda", ("cda",), _run_cda),
+    Step("irm_auctions", ("irm_auction",), _run_irm_auctions),
 )
 
 # Canonical source order, as surfaced to callers of the API.
