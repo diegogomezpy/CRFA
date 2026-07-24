@@ -22,8 +22,16 @@ def get_connection(db_path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
 
     Returns rows as ``sqlite3.Row`` so callers can access columns by name.
     Foreign keys are enabled for forward compatibility.
+
+    ``check_same_thread=False``: under a threaded ASGI server (uvicorn), FastAPI
+    runs a sync endpoint and its ``get_conn`` dependency on the anyio threadpool,
+    which may assign *different* pool threads to the dependency setup and the
+    endpoint body of the same request. Each request still gets its own connection
+    (created and closed in ``get_conn``) and is never shared across concurrent
+    requests, so relaxing the thread check is safe and avoids intermittent
+    "SQLite objects created in a thread can only be used in that same thread".
     """
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
