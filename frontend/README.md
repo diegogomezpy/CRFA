@@ -58,10 +58,10 @@ data-freshness indicator, and the language toggle.
 | Route        | View                  | Purpose |
 |--------------|-----------------------|---------|
 | `/`          | `PricingView`         | RFQ pricing: instrument form → `POST /api/price` → YTM (EAY + nominal), clean/dirty price, accrued interest, g/z/credit spreads, risk metrics (duration, convexity, DV01), curves used, bilingual explanation, cashflow breakdown, and a price/yield curve. |
-| `/explorer`  | `CurveExplorerView`   | Overlay and compare curve snapshots (sovereign / corporate / CDA) from `/api/curves/latest` and `/api/curves/history`. Daily sovereign series are thinned for readability. |
+| `/explorer`  | `CurveExplorerView`   | Overlay and compare curve snapshots (sovereign / corporate / CDA) from `/api/curves/latest` and `/api/curves/history`. Daily sovereign series are thinned for readability. Exports the underlying data as CSV and the chart itself as PNG. |
 | `/analytics` | `AnalyticsView`       | On-demand curve query engine grouped into time series (level, slope, curvature, spread, forward), distribution (percentile bands), and visual (heatmap, correlation matrix, curve diff). |
 | `/surfaces`  | `SurfacesView`        | Interactive 3D yield surfaces (Plotly): base curves (sovereign PYG, FX forward, USD sovereign) and corporate NSS surfaces (PYG/USD) by rating. |
-| `/admin`     | `AdminView`           | Curve metadata table and ingestion trigger (`/api/ingest/trigger`). Intentionally **not** linked from the trader nav. |
+| `/admin`     | `AdminView`           | Curve metadata table and ingestion triggers, with a live progress bar and log streamed from `/api/ingest/stream`. Intentionally **not** linked from the trader nav. |
 
 ### Key components
 
@@ -72,12 +72,28 @@ data-freshness indicator, and the language toggle.
 - `FreshnessIndicator` — shows how current the ingested curve data is.
 - `InfoTip` — inline tooltips explaining metrics and fields.
 
+### Utilities
+
+- [`src/utils/exportChart.ts`](./src/utils/exportChart.ts) — `downloadChartPng()`,
+  which rasterizes a rendered Recharts SVG to a PNG download. It inlines computed
+  styles onto a clone first (an SVG loaded as an `<img>` gets no external CSS or
+  CSS variables), picks the largest SVG in the container (Recharts labels legend
+  icons with the same class as the chart), draws onto a canvas at 2× over the
+  resolved page background, and re-draws the legend from the series data. No
+  extra dependency and no server round-trip.
+
 ### API client
 
 [`src/api/client.ts`](./src/api/client.ts) is a small typed wrapper over
 `fetch`. All calls target `/api/*` (proxied to FastAPI). Errors are surfaced as
 `ApiError` carrying the backend's bilingual `{ error_en, error_es }`, with
 `.localized(lang)` picking the right message for the active language.
+
+One call is not request/response: `api.ingestStream(sources?)` is an **async
+generator** over `POST /api/ingest/stream`, reading the NDJSON body line by line
+and yielding each `IngestEvent` (`start` → `step_start` → `log` → `step_done` →
+`done`) as it arrives, so the Admin panel can drive its progress bar while the
+scrapers are still running.
 
 ## Internationalization
 

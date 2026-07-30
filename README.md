@@ -48,6 +48,9 @@ real-time override layer. Richness/cheapness monitor.
 **Curve Explorer** (`GET /api/curves/latest|history|metadata`)
 - Latest and historical published snapshots for every curve type, plus an
   ingestion-status / data-freshness summary. JSON for the UI, CSV for export.
+- Pin any snapshot as an overlay to compare curves across dates, and export the
+  chart itself as a **PNG** (rendered client-side, theme-matched, legend included)
+  alongside the raw-data CSV.
 
 **Analytics query engine** (`GET /api/analytics/*`)
 - On-demand derived series computed at every snapshot date: level at a tenor,
@@ -58,9 +61,14 @@ real-time override layer. Richness/cheapness monitor.
 
 **3D surfaces** — yield-surface views (tenor × time) rendered with Plotly.
 
-**Admin / ingestion** (`POST /api/ingest/trigger`)
+**Admin / ingestion** (`POST /api/ingest/trigger`, `POST /api/ingest/stream`)
 - Unlinked admin panel: ingestion-status table plus full-pipeline and per-source
   manual triggers (idempotent; failed sources isolated).
+- Runs stream **live progress** (`/ingest/stream`, NDJSON): a determinate progress
+  bar over the pipeline's steps and an auto-scrolling log of the scrapers' own
+  output, so a multi-minute scrape is never a blind spinner.
+- Sources: `sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`,
+  `corporate_pyg`, `corporate_usd`, `cda`, `irm_auction`.
 
 Bilingual EN/ES throughout (react-i18next, English default, selection persisted).
 
@@ -103,12 +111,21 @@ exposed to the network directly (see `frontend/vite.config.ts`). Open
 ```
 backend/       Python: ingestion, pricing engine, FastAPI API  (backend/README.md)
 frontend/      React + TypeScript SPA                           (frontend/README.md)
+data-platform/ standalone BCP acquire/clean/serve service       (data-platform/README.md)
 architecture/  system overview and tech stack
 data/          data sources, ingestion procedures, DB schema
 pricing/       pricing engine logic, curves, spread calculations
 api/           endpoint specification
 ui/            frontend specification
 ```
+
+`data-platform/` is a **self-contained copy** of the BCP data-acquisition layer
+(scrapers + cleaning + storage + a serving API), packaged to be lifted into its own
+repository as the seed of a general market-data platform. It serves *observed*
+source data only and deliberately does **not** derive curves — the USD-sovereign
+CIP derivation and credit spreads stay in CRFA's pricing backend. It is additive:
+CRFA still runs its own `backend/crfa/ingestion`, and rewiring CRFA to consume the
+platform over HTTP is a planned follow-up.
 
 Root docs:
 
@@ -120,5 +137,6 @@ Root docs:
 - [`pricing/engine.md`](pricing/engine.md), [`pricing/spreads.md`](pricing/spreads.md) — pricing logic
 - [`api/endpoints.md`](api/endpoints.md) — endpoint specification
 - [`ui/specification.md`](ui/specification.md) — frontend specification
+- [`data-platform/README.md`](data-platform/README.md) — the standalone data platform
 </content>
 </invoke>

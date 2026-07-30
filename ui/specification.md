@@ -124,6 +124,7 @@ Standalone view for exploring historical curve evolution without an active RFQ (
 - Institution (Banco / Financiera) — shown only for CDA
 - **Pin to chart** — snapshots the currently selected curve as a persistent overlay
 - **Download CSV** — links to `/api/curves/history?…&format=csv` for the current selection
+- **Download PNG** — exports the chart *as displayed* (all overlays plus the active snapshot) as an image. Rendered entirely client-side (`src/utils/exportChart.ts`), no server round-trip and no extra dependency. Disabled until a snapshot is loaded; the file is named after the active curve label (e.g. `PYG_CDA_banco_@_2026-06-01.png`).
 
 Data is loaded from `/api/curves/history` whenever the selection changes; the most recent snapshot is selected by default. Below the controls:
 - **Overlay chips** — each pinned curve shows a colored chip (label = `<currency> <rating/CDA/…> @ <as-of date>`) with a remove `×`; a **Clear all** button drops them. Overlays are cycled through an 8-color palette.
@@ -198,12 +199,24 @@ Shared line chart used by the Pricing and Curve Explorer views (`CurveChart.tsx`
 
 All axis labels, legend, and tooltip text toggle with the language toggle.
 
+**PNG export** (`src/utils/exportChart.ts`, used by the Curve Explorer). An `<svg>`
+loaded as an image renders in isolation — external CSS and CSS variables
+(`var(--border)`, themed text colors) do **not** apply — so the exporter clones the
+live SVG, inlines its on-screen computed styles, then rasterizes onto a canvas at
+2× over the resolved page background. Two Recharts details it accounts for: the
+chart and every legend icon share the `recharts-surface` class (so it picks the
+*largest* SVG, not the first in DOM order), and the legend is sibling HTML rather
+than part of the SVG (so it is redrawn onto the canvas from the series data).
+
 ---
 
 ## Admin Panel
 
 Reachable only via the header gear (`⚙` → `/admin`), not the trader nav (`AdminView.tsx`).
 
-- **Manual triggers:** a **Run full pipeline** button plus a per-source button for each ingestion source (`sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`, `corporate_pyg`, `corporate_usd`, `cda`). All call `POST /api/ingest/trigger` (with `sources: null` for the full run); buttons disable while a run is in flight.
-- **Last-run result:** overall status plus, per source, a status badge (`SUCCESS` / `SKIPPED` / `FAILED`), rows ingested, and an optional `detail` string.
+- **Manual triggers:** a **Run full pipeline** button plus a per-source button for each ingestion source (`sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`, `corporate_pyg`, `corporate_usd`, `cda`, `irm_auction`). All call `POST /api/ingest/stream` (with `sources: null` for the full run); buttons disable while a run is in flight.
+- **Live progress** — because a real run drives headless Chromium and can take minutes, the panel consumes the NDJSON event stream rather than blocking:
+  - A **determinate progress bar**: completed steps plus within-step progress parsed from the scrapers' own `[i/n]` counters, so it keeps moving during a long multi-date scrape. It falls back to an indeterminate sweep in the brief window before the first `start` event arrives, and shows the percentage, current step name, and a `done/total steps` counter.
+  - An auto-scrolling **live log** of the scrapers' real output (capped at the last 250 lines), e.g. `corporate: [dashboard] 9s — 2/2 curve(s) captured`.
+- **Last-run result:** overall status plus, per source, a status badge (`SUCCESS` / `SKIPPED` / `FAILED`), rows ingested, and an optional `detail` string. The metadata table refreshes when the run finishes.
 - **Ingestion status table** from `/api/curves/metadata`: curve type, as-of date, last-ingested timestamp, status badge, a `BCP ↗` source link when a `source_url` is present, and notes.

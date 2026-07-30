@@ -14,11 +14,12 @@ On first run, pull the full historical history available on the BCP website for 
 4. Download and ingest PYG corporate NSS curves
 5. Download and ingest USD corporate NSS curves
 6. Parse and ingest CDA rates for the new month
-7. Log all ingestion runs to `curve_metadata`
-8. Run validation checks
-9. If any validation check fails, retain the prior month's snapshot as the active curve and surface the error in the UI admin panel. Do not overwrite good data with bad.
+7. Scrape and ingest the latest IRM/LRM auction (reference data)
+8. Log all ingestion runs to `curve_metadata`
+9. Run validation checks
+10. If any validation check fails, retain the prior month's snapshot as the active curve and surface the error in the UI admin panel. Do not overwrite good data with bad.
 
-The corporate PYG and USD curves (steps 4-5) are captured in a **single** browser session, so they run as one pipeline step. Two auxiliary ingesters live outside this monthly order and are not wired into `run_ingestion`: the **corporate CSV backfill** (`corporate_csv.py`, a one-off historical load) and the **IRM/LRM auction** scraper (`irm_auctions.py`, reference data). Both are documented below.
+The corporate PYG and USD curves (steps 4-5) are captured in a **single** browser session, so they run as one pipeline step. The **IRM/LRM auction** scraper (step 7) is reference data rather than a pricing curve, so it runs last and depends on nothing; it was wired into `run_ingestion` on 2026-07-24 (previously manual-only) so a full run keeps it current too. One auxiliary ingester remains outside the pipeline: the **corporate CSV backfill** (`corporate_csv.py`, a one-off historical load), documented below.
 
 ## Pipeline Orchestration (Step 7)
 
@@ -31,17 +32,21 @@ The monthly steps are wired together by `crfa/ingestion/pipeline.py`:
   - `sources=None` runs the full pipeline; a subset re-runs only those scrapers
     (still in canonical order). The USD derivation reads whatever PYG/FX data is
     already in the DB.
-  - `full_history=True` triggers first-run historical backfill for the three
+  - `full_history=True` triggers first-run historical backfill for the four
     sources that honor it — **PYG sovereign zero**, **FX forward** (sovereign-aligned
-    subset), and the **USD sovereign derivation**. The corporate step ignores the
-    flag (always latest period only; backfill is the separate CSV path) and the CDA
-    step always ingests the full monthly history from one XLSX regardless. The
-    default monthly run is latest-only.
+    subset), the **USD sovereign derivation**, and **IRM auctions** (modern era,
+    ≥2015). The corporate step ignores the flag (always latest period only; backfill
+    is the separate CSV path) and the CDA step always ingests the full monthly
+    history from one XLSX regardless. The default monthly run is latest-only.
   - `runners` overrides a step's callable by step name — used by tests to exercise
     the orchestration without hitting the network.
 - **Canonical source order:** `sovereign_pyg_zero` → `fx_forward` →
-  `sovereign_usd_zero` → `corporate_pyg`/`corporate_usd` → `cda` (exposed as
-  `ALL_SOURCES`).
+  `sovereign_usd_zero` → `corporate_pyg`/`corporate_usd` → `cda` → `irm_auction`
+  (exposed as `ALL_SOURCES`).
+- **`plan_steps(sources=None)`** returns the ordered `[(step, sources)]` a run
+  *would* execute, applying the same filtering as `run_ingestion` and raising on
+  unknown names. It exists so a caller can know the step count and names *before*
+  a minutes-long run starts — used by the streaming endpoint to drive a progress bar.
 - **Failure isolation:** a scraper that fails validation or raises is logged to
   `curve_metadata` with status `VALIDATION_ERROR`/`FAILED` and reported `FAILED`
   for that source; it never aborts the remaining steps and never overwrites prior
@@ -51,7 +56,13 @@ The monthly steps are wired together by `crfa/ingestion/pipeline.py`:
   metadata row are skipped, and all writes use `INSERT OR IGNORE`
   (`common.write_snapshot`), so a re-run on a populated DB creates no duplicates.
 - **CLI:** `python scripts/run_ingestion.py [--sources ...] [--full-history] [--headed]`.
-- **HTTP:** `POST /api/ingest/trigger` (`crfa/api/ingest.py`) — internal admin only.
+- **HTTP:** `POST /api/ingest/trigger` (blocking, one report at the end) or
+  `POST /api/ingest/stream` (live NDJSON progress) — `crfa/api/ingest.py`, internal
+  admin only.
+- **Progress reporting:** every scraper takes a `progress` callback (default
+  `print`) and emits human-readable lines, including `[i/n]` counters as it works
+  through target dates. The pipeline prefixes each step with a `=== <step> ===`
+  banner. `/ingest/stream` routes these to the browser instead of stdout.
 
 ### Per-source result model
 
@@ -93,6 +104,31 @@ from `run_ingestion` are dropped by the response model. An unknown source name
 returns HTTP 400; FastAPI wraps the handler's payload, so the body is
 `{"detail": {error_en, error_es}}`. `VALID_SOURCES` (== `ALL_SOURCES`)
 is exported for an admin UI to list runnable sources.
+
+### `POST /api/ingest/stream`
+
+Same run as `/ingest/trigger`, but streams progress as **NDJSON** (one JSON object
+per line, `application/x-ndjson`) so the admin panel can show a live progress bar
+instead of a blind spinner. Same request body and the same 400 on an unknown source
+(validated up front via `plan_steps`, before any work starts, so a bad request is
+never a mid-stream error).
+
+Execution model: the blocking pipeline runs in a worker thread, one `run_ingestion`
+call per step, and hands its `progress` lines to the async response generator
+through a thread-safe queue. Event types:
+
+| `type` | Payload | When |
+|---|---|---|
+| `start` | `total_steps`, `steps[]` | once, before any work |
+| `step_start` | `index`, `step`, `sources[]` | entering a step |
+| `log` | `index`, `step`, `message` | a scraper progress line (blank lines dropped) |
+| `step_done` | `index`, `step`, `results[]` | step finished |
+| `done` | `status`, `results[]` | terminal — the full report, same shape as `/trigger` |
+| `error` | `error_en`, `error_es` | terminal — the run itself failed to start/complete |
+
+The `done` event's `status`/`results` are computed over all steps
+(`_overall_status`), so the final payload matches what `/ingest/trigger` would have
+returned for the same request.
 
 ## Validation Checks
 
@@ -192,6 +228,17 @@ top rating's rate level (PYG averages > 7%, ~450bps above USD); when the same
 currency is seen twice, the most complete curve wins. The as-of period is read from
 the "Periodo" filter input (`"may/26"` → `2026-05-01`). Latest period only in Phase 1.
 
+> **Never wait for `networkidle` on this page.** The DV dashboard polls
+> continuously, so `page.goto(..., wait_until="networkidle")` never settles and the
+> navigation times out — this silently broke every corporate run between 2026-07-08
+> and 2026-07-24 (`Page.goto: Timeout 60000ms exceeded`, curves frozen at the
+> May-2026 period) once BCP made the dashboard heavier. Load with
+> `wait_until="domcontentloaded"` and then **poll** until both currency curves have
+> arrived (`_await_dashboard`: 3s interval, 120s budget, early exit at 2/2). The
+> dashboard needs roughly 10–40s to render, so a short fixed wait is not enough
+> either. Diagnosis note: a `networkidle` timeout means the page loads but never
+> goes quiet — it is not a dead URL, and the data path was intact the whole time.
+
 **Corporate CSV backfill:** The full historical corporate NSS history (all periods
 back to Nov 2010, both currencies) is loaded once from the dashboard's "Tablas
 descargables → Datos (csv)" export via `corporate_csv.ingest_csv(conn, path)` (no
@@ -215,7 +262,9 @@ drops the open-ended `3600+` overflow row). Idempotent via `INSERT OR IGNORE`, s
 re-running just appends the newest month.
 
 **IRM/LRM auctions:** Auxiliary/reference data (`irm_auctions.py`, own script
-`scripts/ingest_irm_auctions.py`; not a pricing curve and not in `run_ingestion`).
+`scripts/ingest_irm_auctions.py`; not a pricing curve, but **wired into
+`run_ingestion` as the final step** since 2026-07-24 so full runs keep it current —
+a normal run takes the latest auction, `--full-history` backfills the modern era).
 Each modern auction publishes the per-tenor adjudication (clearing) rate, useful to
 sanity-check the sovereign zero short end. Same Cloudflare + `#form-fecha` +
 `availableDates` mechanics as the curva pages, but the loaded date is read from the
@@ -225,6 +274,26 @@ and the hidden `#fecha` stays empty). Modern format (2015-present) has the
 Tasa de Adjudicación (%)]` — this is what is ingested; legacy pre-2015 auctions have
 a different offer-rate layout and are skipped. `--full` covers the modern era
 (`>= --since`, default 2015). Idempotent (SUCCESS-metadata skip + `INSERT OR IGNORE`).
+
+## Publication Cadence — reading "stale" correctly
+
+Most apparent staleness is BCP's publication schedule, not a broken scraper. Before
+investigating a stale curve (or the header's `⚠ Stale (n)` badge), check the
+source's real cadence — confirmed by a full-puller audit on 2026-07-24:
+
+| Source | Cadence | Notes |
+|---|---|---|
+| `fx_forward` | **Daily** | Should be ~today. If not, something is genuinely wrong. |
+| `sovereign_pyg_zero` | **Monthly** | One snapshot on ~the last Friday of each month, despite the URL saying `semanal`. 2026: 01-30, 02-27, 03-27, 04-24, 05-29, 06-26. Being 3–4 weeks old late in a month is normal. |
+| `sovereign_usd_zero` | Follows PYG | Derived; can only be as fresh as the PYG sovereign snapshot it is built from. |
+| `corporate_pyg` / `corporate_usd` | **Monthly** | Dashboard "Periodo" (`jun/26` → first-of-month). |
+| `cda` | **Monthly, after month-end** | June's sheet is the newest available through most of July. The XLSX link's `t=` query param is the file's last-modified epoch-ms — decode it to check the file itself is fresh even when its newest sheet is not. |
+| `irm_auction` | ~Monthly auctions | Reference data. |
+
+**Distinguishing a cadence gap from a real failure:** a genuine failure logs
+`FAILED`/`VALIDATION_ERROR` in `curve_metadata` (or raises); a cadence gap logs
+`SUCCESS`/`SKIPPED` — the source was fetched fine and simply has no newer period.
+A `SKIPPED` result with a fresh `ingestion_timestamp` is a healthy, up-to-date source.
 
 ## Handling Missing Data
 

@@ -59,6 +59,29 @@ curl http://127.0.0.1:8000/api/health   # -> {"status": "ok"}
 Host and port default to `127.0.0.1:8000`; override with uvicorn's own
 `--host` / `--port` flags.
 
+**SQLite note:** `get_connection` opens with `check_same_thread=False`. FastAPI runs
+sync endpoints on an anyio threadpool and may use different threads for a request's
+dependency and its body, so the default thread check causes intermittent 500s under
+concurrent requests. Each request still gets its own connection, closed when it ends.
+
+## Run ingestion
+
+```bash
+python scripts/run_ingestion.py                      # full pipeline, latest snapshots
+python scripts/run_ingestion.py --full-history       # first-run historical backfill
+python scripts/run_ingestion.py --sources cda        # re-run a subset
+python scripts/run_ingestion.py --headed             # show the browser (debugging)
+```
+
+Sources, in pipeline order: `sovereign_pyg_zero`, `fx_forward`,
+`sovereign_usd_zero`, `corporate_pyg`, `corporate_usd`, `cda`, `irm_auction`.
+Runs are idempotent (already-ingested snapshots are skipped) and fault-isolated
+(one failing source never aborts the rest or overwrites good data).
+
+The same run is available over HTTP for the admin panel: `POST /api/ingest/trigger`
+(blocking) or `POST /api/ingest/stream` (NDJSON progress events). See
+[`../data/ingestion.md`](../data/ingestion.md).
+
 ## Tests
 
 ```bash

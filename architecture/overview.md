@@ -21,13 +21,16 @@ embedded Oracle Analytics dashboard whose `executeQuery` responses are captured
 directly (`corporate.py`); CDA rates are one Cloudflare-gated `Curva_CDA.xlsx`
 download carrying the full monthly history (`cda.py`). The USD sovereign curve is
 **derived, not scraped** — covered interest parity from the PYG zero and FX
-forward curves (`sovereign_usd.py`). `pipeline.py` wires the scrapers into one
-ordered run (USD sovereign must follow its inputs); it is triggered via
-`POST /api/ingest/trigger` or the `backend/scripts/` CLIs. Runs are idempotent
+forward curves (`sovereign_usd.py`). IRM/LRM auction results (`irm_auctions.py`) are
+reference data rather than a pricing curve, but run as the pipeline's final step.
+`pipeline.py` wires the scrapers into one ordered run (USD sovereign must follow its
+inputs); it is triggered via `POST /api/ingest/trigger`, the streaming
+`POST /api/ingest/stream`, or the `backend/scripts/` CLIs. Runs are idempotent
 (`INSERT OR IGNORE`, existing snapshots skipped) and fault-isolated: a failing
 source is logged `FAILED`/`VALIDATION_ERROR` in `curve_metadata` and never aborts
-the rest or overwrites prior good data. See [data/ingestion.md](../data/ingestion.md)
-and [data/sources.md](../data/sources.md).
+the rest or overwrites prior good data. Every scraper takes a `progress` callback,
+which is what the streaming endpoint forwards to the admin UI. See
+[data/ingestion.md](../data/ingestion.md) and [data/sources.md](../data/sources.md).
 
 **Storage** — `backend/crfa/db/`
 A single local SQLite file (`backend/crfa.db`, overridable via `CRFA_DB_PATH`).
@@ -59,8 +62,12 @@ bilingual `{"error_en", "error_es"}` contract: a `PricingError` maps its `code`
 to 400 (malformed/invalid input) or 422 (well-formed but unpriceable), Pydantic
 validation errors return 400, and any uncaught exception returns a generic 500
 with no internals leaked. A per-request SQLite connection is provided by
-`get_conn` (`deps.py`). Served by uvicorn on `127.0.0.1:8000`. See
-[api/endpoints.md](../api/endpoints.md).
+`get_conn` (`deps.py`) — opened with `check_same_thread=False`, since FastAPI may
+run a sync endpoint and its dependency on different anyio threadpool threads within
+one request (each request still gets its own connection, closed when it ends).
+Most endpoints return a single JSON body; `POST /api/ingest/stream` is the one
+streaming route (NDJSON progress events from a worker thread). Served by uvicorn on
+`127.0.0.1:8000`. See [api/endpoints.md](../api/endpoints.md).
 
 **Web UI** — `frontend/src/`
 React 19 + Vite + react-router. Five routes: pricing (`/`), curve explorer
@@ -98,8 +105,16 @@ frontend/src/
   components/  InstrumentForm, OutputPanel, CurveChart, PriceYieldChart,
                PercentileBandChart, HeatmapGrid, YieldSurface3D,
                FreshnessIndicator, InfoTip, Header
+  utils/       exportChart                                       (SVG → PNG export)
   api/client.ts, i18n.ts, main.tsx, App.tsx
 ```
+
+A sibling `data-platform/` folder holds a **self-contained copy** of the ingestion
+layer (scrapers + storage + its own serving API, package `dataplatform`), packaged
+to be lifted into its own repository. It serves observed source data only — no
+derived curves — so the CIP derivation and credit spreads stay here in CRFA. It is
+additive: CRFA still runs `backend/crfa/ingestion` today. See
+[data-platform/README.md](../data-platform/README.md).
 
 ## Curve types
 
@@ -110,7 +125,7 @@ frontend/src/
 | USD sovereign zero | `sovereign_usd_zero` | ≤3 years, **derived via CIP** | PYG zero + FX forward |
 | Corporate NSS (by rating) | `corporate_curves` | 0.5–10 years, PYG & USD | Superintendency (SIV) dashboard |
 | CDA deposit rates | `cda_rates` | tenor buckets, PYG & USD | BCP `Curva_CDA.xlsx` |
-| IRM/LRM auctions (reference) | `irm_auctions` | per auction | BCP — not a pricing curve |
+| IRM/LRM auctions (reference) | `irm_auctions` | per auction | BCP — not a pricing curve; last pipeline step |
 
 Ratings in scope for Phase 1 are `AAA`, `AA`, `A`, `BBB` (sub-BBB/unrated
 deferred; the USD corporate `AAA` curve is only intermittently published). Corporate NSS zero rates are
@@ -164,6 +179,14 @@ dependencies beyond a headless Chromium for ingestion.
 Designed for 1–2 simultaneous users. SQLite is sufficient at this scale. If usage
 grows, migrate to PostgreSQL with minimal schema changes (append-only snapshots
 and the metadata audit log port directly). See [decisions.md](../decisions.md).
+
+Even at this scale the app is genuinely concurrent — a single page load fires
+several `/api` calls at once, and uvicorn dispatches sync endpoints across an anyio
+threadpool. Connections are therefore opened with `check_same_thread=False`: one
+connection per request, never shared between concurrent requests, but not
+guaranteed to stay on one pool thread. (Without this the app intermittently 500s
+with *"SQLite objects created in a thread can only be used in that same thread"* —
+invisible under sequential testing, reproducible under a concurrent page load.)
 
 ## Extensibility
 

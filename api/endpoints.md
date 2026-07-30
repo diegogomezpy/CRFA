@@ -382,11 +382,13 @@ Manually trigger the monthly ingestion pipeline. Internal admin use only — not
 **Request body (`IngestRequest`):**
 ```json
 {
-  "sources": ["sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero", "corporate_pyg", "corporate_usd", "cda"]
+  "sources": ["sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero", "corporate_pyg", "corporate_usd", "cda", "irm_auction"]
 }
 ```
 
-Omit `sources` (or send `null`) to run the full pipeline in the correct order. Include specific names to re-run a subset. Valid source names (`ALL_SOURCES`): `sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`, `corporate_pyg`, `corporate_usd`, `cda`.
+Omit `sources` (or send `null`) to run the full pipeline in the correct order. Include specific names to re-run a subset. Valid source names (`ALL_SOURCES`): `sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`, `corporate_pyg`, `corporate_usd`, `cda`, `irm_auction`.
+
+For a long run, prefer `POST /ingest/stream` (below) — same work, but with live progress instead of a single response minutes later.
 
 **Response (`IngestResponse`):**
 ```json
@@ -411,6 +413,38 @@ Omit `sources` (or send `null`) to run the full pipeline in the correct order. I
 Each `SourceResult`: `source` (string), `status` (`SUCCESS` \| `SKIPPED` \| `FAILED`), `rows_ingested` (int — actual new rows added; 0 for skips/failures), `detail` (string \| null — plain-language explanation). A source that raises during the run also reports `FAILED` with the exception in `detail`.
 
 An unknown source name returns `400` with `{"detail": {"error_en", "error_es"}}` (FastAPI `HTTPException`), distinct from the app-wide bilingual error envelope below.
+
+---
+
+### POST `/ingest/stream`
+
+The same pipeline run as `/ingest/trigger`, but streaming **NDJSON** progress events so a UI can render a live progress bar rather than blocking on a multi-minute request. Internal admin use only. Source: `backend/crfa/api/ingest.py`.
+
+**Request body:** identical to `/ingest/trigger` (`IngestRequest`). Source names are validated *before* any work begins (via `pipeline.plan_steps`), so an unknown name is a clean `400` — never a mid-stream failure.
+
+**Response:** `200` with `Content-Type: application/x-ndjson`, one JSON object per line, terminated when the stream closes. Sent with `Cache-Control: no-cache` and `X-Accel-Buffering: no` so intermediaries don't buffer the stream.
+
+| `type` | Fields | Emitted |
+|---|---|---|
+| `start` | `total_steps` (int), `steps` (string[]) | once, before any work — lets a client size its progress bar |
+| `step_start` | `index`, `step`, `sources[]` | when a step begins |
+| `log` | `index`, `step`, `message` | per scraper progress line; scrapers emit `[i/n]` counters, so a client can also show within-step progress |
+| `step_done` | `index`, `step`, `results[]` | when a step completes |
+| `done` | `status`, `results[]` | terminal — identical payload to a `/ingest/trigger` response |
+| `error` | `error_en`, `error_es` | terminal — the run failed to start or complete |
+
+**Example stream:**
+```
+{"type":"start","total_steps":6,"steps":["sovereign_pyg","fx_forward","sovereign_usd","corporate","cda","irm_auctions"]}
+{"type":"step_start","index":0,"step":"sovereign_pyg","sources":["sovereign_pyg_zero"]}
+{"type":"log","index":0,"step":"sovereign_pyg","message":"110 dates available; 1 targeted"}
+{"type":"log","index":0,"step":"sovereign_pyg","message":"[1/1] 2026-06-26 already ingested — skip"}
+{"type":"step_done","index":0,"step":"sovereign_pyg","results":[{"source":"sovereign_pyg_zero","status":"SKIPPED","rows_ingested":0,"detail":"..."}]}
+...
+{"type":"done","status":"SUCCESS","results":[...]}
+```
+
+Implementation note: the blocking pipeline runs in a worker thread and passes its `progress` callback lines to the async response generator through a thread-safe queue, one `run_ingestion` call per step.
 
 ---
 

@@ -155,7 +155,7 @@ Wire Steps 2-6 into a single pipeline triggerable via the API.
 - Any failed step logs to `curve_metadata` with status FAILED and does not overwrite prior good data
 - `/api/ingest/trigger` endpoint triggers the pipeline and returns correct response schema
 
-**Status: DONE** — `backend/crfa/ingestion/pipeline.py` (`run_ingestion`) + `backend/crfa/api/{app,ingest}.py` (`POST /api/ingest/trigger`). Runs Steps 2-6 in dependency order (PYG→FX→USD derivation→corporate→CDA); one `corporate` step serves both currencies. `rows_ingested` is the measured DB row delta, so idempotent re-runs honestly report SKIPPED/0. Failure isolation: a scraper that fails/raises is logged FAILED to `curve_metadata`, reported FAILED, and never aborts later steps or overwrites good data (overall status SUCCESS/PARTIAL/FAILED). Verified live against the populated DB: everything already present SKIPPED, one new FX snapshot (2026-07-02, 1095 rows) written, zero duplicates. 16 orchestration/endpoint tests (73 total).
+**Status: DONE** — `backend/crfa/ingestion/pipeline.py` (`run_ingestion`) + `backend/crfa/api/{app,ingest}.py` (`POST /api/ingest/trigger`). Runs Steps 2-6 in dependency order (PYG→FX→USD derivation→corporate→CDA→IRM auctions); one `corporate` step serves both currencies. *(Updated 2026-07-24: the IRM/LRM auction scraper — previously manual-only reference data — was wired in as the final step, and `POST /api/ingest/stream` was added to stream NDJSON progress events for the admin progress bar; `plan_steps()` exposes the step plan up front.)* `rows_ingested` is the measured DB row delta, so idempotent re-runs honestly report SKIPPED/0. Failure isolation: a scraper that fails/raises is logged FAILED to `curve_metadata`, reported FAILED, and never aborts later steps or overwrites good data (overall status SUCCESS/PARTIAL/FAILED). Verified live against the populated DB: everything already present SKIPPED, one new FX snapshot (2026-07-02, 1095 rows) written, zero duplicates. 16 orchestration/endpoint tests (73 total).
 
 ---
 
@@ -414,7 +414,7 @@ Set up the React project and implement the language toggle before building any s
 - Manual trigger buttons call `/api/ingest/trigger` with correct source parameter
 - Validation errors displayed clearly when present
 
-**Status: DONE** — `src/views/AdminView.tsx` at /admin (unlinked from trader nav). Metadata table for all 7 curve types, full-pipeline + per-source trigger buttons, last-run results (status + rows per source) refreshing the table. Verified live: sovereign_usd_zero trigger ran the real pipeline and reported SKIPPED · 0 rows (idempotent).
+**Status: DONE** — `src/views/AdminView.tsx` at /admin (unlinked from trader nav). Metadata table for all 7 curve types, full-pipeline + per-source trigger buttons, last-run results (status + rows per source) refreshing the table. Verified live: sovereign_usd_zero trigger ran the real pipeline and reported SKIPPED · 0 rows (idempotent). *(Updated 2026-07-24: triggers now call the streaming `POST /api/ingest/stream` and render a determinate progress bar — completed steps plus within-step `[i/n]` parsing — with an auto-scrolling live log of the scrapers' output, so a minutes-long scrape is no longer a blind spinner. An `irm_auction` source button was added.)*
 
 ---
 
@@ -488,3 +488,19 @@ The view ships one-click **presets** (2s10s slope, 5y level, credit spread, rati
 
 ### Tooltips
 `src/components/InfoTip.tsx` — a CSS-only, keyboard-accessible ⓘ help bubble used across the Output panel (spread and risk-metric definitions) and the Analytics view.
+
+### Streaming ingestion progress (2026-07-24)
+`POST /api/ingest/stream` (`backend/crfa/api/ingest.py`) runs the pipeline step-by-step in a worker thread and streams **NDJSON** events (`start` → `step_start` → `log` → `step_done` → `done`), routing the scrapers' existing `progress` callback lines to the client through a thread-safe queue. `pipeline.plan_steps()` exposes the step plan before the run starts. `src/views/AdminView.tsx` consumes it via the `api.ingestStream()` async generator, rendering a determinate progress bar (completed steps + within-step `[i/n]` parsing) and an auto-scrolling live log. `/ingest/trigger`, `run_ingestion`, and every scraper are unchanged.
+
+### IRM auctions wired into the pipeline (2026-07-24)
+`irm_auctions` was reference data run manually; it is now the pipeline's final step (`irm_auction` source), so a full run keeps it current — latest auction on a normal run, modern-era backfill under `--full-history`. It depends on nothing, so it runs last.
+
+### Curve Explorer PNG export (2026-07-24)
+`src/utils/exportChart.ts` — `downloadChartPng()` rasterizes the rendered Recharts SVG client-side (inline computed styles → canvas at 2× over the theme background → legend redrawn from the series data), exposed as a **Download PNG** button beside the existing CSV link. No new dependency, no server round-trip.
+
+### Maintenance fixes (2026-07-24)
+- **Corporate scraper unblocked.** `page.goto(..., wait_until="networkidle")` never settles on the polling Oracle DV dashboard, so every corporate run failed for ~2 weeks (`Page.goto: Timeout 60000ms exceeded`) and the curves froze at the 2026-05-01 period. Now loads with `domcontentloaded` and polls for the `executeQuery` chart data (~10–40s to render). Recovered the newly published June curves on the first run.
+- **SQLite threading.** `get_connection` now opens with `check_same_thread=False`: FastAPI can run a sync endpoint and its `get_conn` dependency on different anyio threadpool threads, which intermittently 500'd the curve endpoints under a concurrent page load ("SQLite objects created in a thread can only be used in that same thread"). Each request still gets its own connection.
+
+### Standalone data platform (`data-platform/`)
+A self-contained copy of the BCP acquisition layer (scrapers + cleaning + storage + its own FastAPI serving app, package `dataplatform`), packaged to be lifted into a separate repository as the seed of a general market-data platform. It does **get → clean → serve** of *observed* source data only and deliberately omits derived curves — the USD-sovereign CIP derivation and credit spreads remain CRFA's. Additive: `backend/crfa/` is untouched and CRFA still runs its own ingestion. Rewiring CRFA to consume the platform over HTTP is a planned follow-up. See [`data-platform/README.md`](data-platform/README.md).

@@ -21,6 +21,30 @@ whole folder is meant to be **copied into its own repository**.
 
 All snapshots are append-only, keyed by `as_of_date`, stored in a local SQLite file.
 
+Pipeline steps, in order (`ALL_SOURCES`): `sovereign_pyg_zero` → `fx_forward` →
+`corporate_pyg`/`corporate_usd` (one browser session) → `cda` → `irm_auction`.
+Runs are idempotent (already-ingested snapshots skipped, `INSERT OR IGNORE`) and
+fault-isolated — a failing source is logged `FAILED`/`VALIDATION_ERROR` to
+`curve_metadata` and never aborts the rest or overwrites good data.
+
+### Publication cadence
+
+Most apparent staleness is the publisher's schedule, not a broken scraper:
+`fx_forward` is **daily**; the PYG sovereign curve is **monthly** (~last Friday,
+despite its `semanal` URL); corporate and CDA are **monthly** (CDA published after
+month-end, so June's data is the newest available through most of July); IRM
+auctions are roughly monthly. A real failure logs `FAILED`/`VALIDATION_ERROR`; a
+cadence gap logs `SUCCESS`/`SKIPPED` with a fresh ingestion timestamp.
+
+### Scraper gotchas
+
+- **Corporate — never wait for `networkidle`.** The Oracle Analytics dashboard polls
+  continuously, so `page.goto(..., wait_until="networkidle")` times out and the
+  scraper never reaches the data. Load with `domcontentloaded`, then poll for the
+  two `executeQuery` chart responses (the dashboard needs ~10–40s to render).
+- **Cloudflare everywhere.** Plain HTTP requests return 403; every source is fetched
+  through headless Chromium, including the CDA file download.
+
 ## Layout
 
 ```
