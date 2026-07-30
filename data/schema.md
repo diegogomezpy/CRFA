@@ -144,9 +144,9 @@ Append-only audit log for every ingestion run. Never updated in place.
 `curve_type` values on a successful run: the six pricing datasets
 (`sovereign_pyg_zero`, `fx_forward`, `sovereign_usd_zero`, `corporate_pyg`,
 `corporate_usd`, `cda`) plus `irm_auction` for the auxiliary auction data — all
-seven of which the pipeline now runs. The authoritative list and order is
-`pipeline.ALL_SOURCES`; `config.INGESTION_ORDER` is the older constant covering
-only the six pricing datasets and does not drive the pipeline. Rows are appended by
+seven of which the pipeline runs. The authoritative list and order is
+`pipeline.ALL_SOURCES`, derived from the pipeline's own `STEPS` so the two cannot
+drift. Rows are appended by
 `common.log_metadata()`. Some early failure paths log a coarser value: the
 corporate scraper logs `curve_type = 'corporate'` (before the currency is
 known) and `pipeline.py` logs `as_of_date = 'unknown'` when a scraper raises —

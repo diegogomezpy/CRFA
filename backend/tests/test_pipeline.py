@@ -63,6 +63,17 @@ def _full_run_runners():
                 ("as_of_date", "currency", "institution_type", "tenor_days", "rate_nominal_pct"),
                 [("2026-05-01", "PYG", "banco", 30, 4.0), ("2026-05-01", "PYG", "financiera", 30, 3.5),
                  ("2026-05-01", "USD", "banco", 30, 1.0)])),  # 3 total
+        # Every step needs a fake: an unmocked step falls through to its real
+        # runner (`runners.get(step.name, step.run)`), which would drive a live
+        # browser against BCP from the test suite.
+        "irm_auctions": _fake(
+            {"written": ["2026-06-25"], "skipped": [], "validation_error": [], "failed": []},
+            lambda c: _ins(
+                c, "irm_auctions",
+                ("auction_date", "plazo_days", "monto_maximo", "monto_ofertado",
+                 "monto_asignado", "tasa_adjudicacion_pct"),
+                [("2026-06-25", 91, 10**12, 10**12, 10**12, 6.5),
+                 ("2026-06-25", 182, 10**12, 10**12, 10**12, 7.0)])),  # 2 rows
     }
 
 
@@ -81,6 +92,7 @@ def test_full_run_clean_db(db_conn):
     assert rows["corporate_pyg"] == 3   # PYG rows only
     assert rows["corporate_usd"] == 2   # USD rows only
     assert rows["cda"] == 3             # both currencies
+    assert rows["irm_auction"] == 2
 
 
 def test_runs_in_dependency_order(db_conn):
@@ -92,7 +104,9 @@ def test_runs_in_dependency_order(db_conn):
     # PYG + FX must precede the USD derivation.
     assert order.index("sovereign_pyg") < order.index("sovereign_usd")
     assert order.index("fx_forward") < order.index("sovereign_usd")
-    assert order == ["sovereign_pyg", "fx_forward", "sovereign_usd", "corporate", "cda"]
+    # Every declared step runs, in declaration order. Derived from STEPS rather
+    # than hardcoded so adding a step doesn't silently break this test.
+    assert order == [s.name for s in pipeline.STEPS]
 
 
 def test_idempotent_rerun_reports_skipped(db_conn):

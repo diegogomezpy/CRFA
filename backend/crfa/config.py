@@ -32,19 +32,9 @@ SOURCE_URLS: dict[str, str] = {
     "cda": "https://www.bcp.gov.py/web/institucional/curva-de-dep%C3%B3sitos-cda",
 }
 
-# --- Ingestion order (data/ingestion.md) ------------------------------------
-# USD sovereign is derived and must run after PYG zero + FX forward.
-INGESTION_ORDER: tuple[str, ...] = (
-    "sovereign_pyg_zero",
-    "fx_forward",
-    "sovereign_usd_zero",
-    "corporate_pyg",
-    "corporate_usd",
-    "cda",
-)
-
-# curve_type values written to curve_metadata.status audit rows.
-CURVE_TYPES: tuple[str, ...] = INGESTION_ORDER
+# Ingestion order and the set of curve_type values live with the pipeline itself
+# (`crfa.ingestion.pipeline.ALL_SOURCES`), derived from its STEPS so the two can
+# never drift.
 
 # --- Curve coverage / validation constants (data/ingestion.md) --------------
 

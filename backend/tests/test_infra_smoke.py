@@ -11,6 +11,7 @@ import pytest
 
 from crfa import config
 from crfa.db import TABLES
+from crfa.ingestion.pipeline import ALL_SOURCES
 
 
 def test_core_packages_import():
@@ -33,10 +34,15 @@ def test_config_matches_schema_tables():
         "corporate_curves", "cda_rates", "irm_auctions", "curve_metadata",
     }
     assert set(TABLES) == expected_tables
-    assert config.INGESTION_ORDER[:3] == (
-        "sovereign_pyg_zero", "fx_forward", "sovereign_usd_zero",
-    )
     assert config.STALENESS_THRESHOLD_DAYS == 45
+
+
+def test_pipeline_derives_usd_after_its_inputs():
+    """The USD sovereign curve is derived via CIP, so it must run after the PYG
+    zero and FX forward curves it is built from."""
+    order = list(ALL_SOURCES)
+    assert order.index("sovereign_usd_zero") > order.index("sovereign_pyg_zero")
+    assert order.index("sovereign_usd_zero") > order.index("fx_forward")
 
 
 def test_fresh_db_has_all_tables(db_conn):
